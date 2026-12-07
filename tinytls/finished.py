@@ -17,6 +17,12 @@ Rôle B (keyschedule / Finished).
 
 from __future__ import annotations
 
+import hashlib
+import hmac
+
+from .constants import HASH_LEN
+from .keyschedule import hkdf_expand_label
+
 
 class FinishedError(Exception):
     """verify_data incorrect : transcription ou clés différentes des deux côtés."""
@@ -24,12 +30,12 @@ class FinishedError(Exception):
 
 def finished_key(base_key: bytes) -> bytes:
     """TODO (rôle B) : hkdf_expand_label(base_key, "finished", b"", 32)."""
-    raise NotImplementedError("finished_key")
+    return hkdf_expand_label(base_key, "finished", b"", HASH_LEN)
 
 
 def compute_verify_data(base_key: bytes, transcript_hash: bytes) -> bytes:
     """TODO (rôle B) : HMAC-SHA256(finished_key(base_key), transcript_hash)."""
-    raise NotImplementedError("compute_verify_data")
+    return hmac.new(finished_key(base_key), transcript_hash, hashlib.sha256).digest()
 
 
 def check_verify_data(base_key: bytes, transcript_hash: bytes, received: bytes) -> None:
@@ -37,4 +43,6 @@ def check_verify_data(base_key: bytes, transcript_hash: bytes, received: bytes) 
 
     TODO (rôle B) : comparer en temps constant (hmac.compare_digest). Pourquoi ?
     """
-    raise NotImplementedError("check_verify_data")
+    expected = compute_verify_data(base_key, transcript_hash)
+    if not hmac.compare_digest(expected, received):
+        raise FinishedError("verify_data incorrect")
