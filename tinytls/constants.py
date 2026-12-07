@@ -39,6 +39,7 @@ CONTENT_NAMES = {
 # --- Tailles cryptographiques ---------------------------------------------
 RANDOM_LEN = 32        # aléa du ClientHello / ServerHello
 X25519_KEY_LEN = 32    # partage de clé X25519 (clé publique brute)
+ED25519_SIG_LEN = 64   # signature Ed25519 (CertificateVerify)
 HASH_LEN = 32          # SHA-256
 AES_KEY_LEN = 16       # AES-128-GCM
 GCM_IV_LEN = 12        # IV « statique » dérivé du secret de trafic

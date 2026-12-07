@@ -54,3 +54,33 @@ def test_certificate_verify_autre_transcription(pki):
     sig = auth.sign_certificate_verify(pki["server_key"], TH)
     with pytest.raises(auth.AuthError):
         auth.verify_certificate_verify(pki["server_cert"], sig, bytes(32))
+
+
+def test_certificat_expire(pki):
+    import datetime as dt
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.x509 import CertificateBuilder, random_serial_number
+
+    now = dt.datetime.now(dt.timezone.utc)
+    key = Ed25519PrivateKey.generate()
+    cert = (CertificateBuilder()
+            .subject_name(pki["server_cert"].subject)
+            .issuer_name(pki["ca_cert"].subject)
+            .public_key(key.public_key())
+            .serial_number(random_serial_number())
+            .not_valid_before(now - dt.timedelta(days=10))
+            .not_valid_after(now - dt.timedelta(days=1))
+            .sign(pki["ca_key"], algorithm=None))
+    with pytest.raises(auth.AuthError):
+        auth.verify_server_certificate(auth.cert_to_der(cert), pki["ca_cert"])
+
+
+def test_certificat_der_illisible(pki):
+    with pytest.raises(auth.AuthError):
+        auth.verify_server_certificate(b"\x30\x03abc", pki["ca_cert"])
+
+
+def test_certificate_verify_signature_tronquee(pki):
+    sig = auth.sign_certificate_verify(pki["server_key"], TH)
+    with pytest.raises(auth.AuthError):
+        auth.verify_certificate_verify(pki["server_cert"], sig[:63], TH)

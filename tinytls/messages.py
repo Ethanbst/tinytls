@@ -24,9 +24,9 @@ from dataclasses import dataclass
 
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
-from .constants import (HANDSHAKE_HEADER_LEN, HS_CERTIFICATE, HS_CERTIFICATE_VERIFY,
-                        HS_CLIENT_HELLO, HS_FINISHED, HS_SERVER_HELLO, RANDOM_LEN,
-                        X25519_KEY_LEN)
+from .constants import (ED25519_SIG_LEN, HANDSHAKE_HEADER_LEN, HS_CERTIFICATE,
+                        HS_CERTIFICATE_VERIFY, HS_CLIENT_HELLO, HS_FINISHED,
+                        HS_SERVER_HELLO, RANDOM_LEN, X25519_KEY_LEN)
 
 
 class DecodeError(Exception):
@@ -129,23 +129,47 @@ def parse_server_hello(data: bytes) -> Hello:
 # ---------------------------------------------------------------------------
 
 def build_certificate(cert_der: bytes) -> bytes:
-    """TODO (rôle C) : corps = longueur du DER sur 3 octets | DER."""
-    raise NotImplementedError("build_certificate")
+    """Message Certificate complet : en-tête | longueur du DER (3) | DER."""
+    if not 0 < len(cert_der) < 2**24:
+        raise ValueError(f"certificat DER de taille invalide : {len(cert_der)} octets")
+    return encode_handshake(HS_CERTIFICATE, len(cert_der).to_bytes(3, "big") + cert_der)
 
 
 def parse_certificate(data: bytes) -> bytes:
-    """TODO (rôle C) : renvoyer le DER, après vérification de la longueur."""
-    raise NotImplementedError("parse_certificate")
+    """Renvoie le DER, après vérification du type et des deux longueurs."""
+    body = expect(data, HS_CERTIFICATE)
+    if len(body) < 3:
+        raise DecodeError("Certificate : longueur du DER tronquée")
+    length = int.from_bytes(body[:3], "big")
+    der = body[3:]
+    if length == 0:
+        raise DecodeError("Certificate : certificat vide")
+    if len(der) != length:
+        raise DecodeError(f"Certificate : longueur annoncée {length}, reçue {len(der)}")
+    return der
 
 
 def build_certificate_verify(signature: bytes) -> bytes:
-    """TODO (rôle C) : corps = longueur de la signature sur 2 octets | signature."""
-    raise NotImplementedError("build_certificate_verify")
+    """Message CertificateVerify complet : en-tête | longueur (2) | signature (64)."""
+    if len(signature) != ED25519_SIG_LEN:
+        raise ValueError(f"signature Ed25519 de {len(signature)} octets (attendu {ED25519_SIG_LEN})")
+    return encode_handshake(HS_CERTIFICATE_VERIFY,
+                            len(signature).to_bytes(2, "big") + signature)
 
 
 def parse_certificate_verify(data: bytes) -> bytes:
-    """TODO (rôle C) : renvoyer la signature."""
-    raise NotImplementedError("parse_certificate_verify")
+    """Renvoie la signature, après vérification du type et des longueurs."""
+    body = expect(data, HS_CERTIFICATE_VERIFY)
+    if len(body) < 2:
+        raise DecodeError("CertificateVerify : longueur de signature tronquée")
+    length = int.from_bytes(body[:2], "big")
+    signature = body[2:]
+    if len(signature) != length:
+        raise DecodeError(f"CertificateVerify : longueur annoncée {length}, reçue {len(signature)}")
+    if length != ED25519_SIG_LEN:
+        raise DecodeError(f"CertificateVerify : signature de {length} octets "
+                          f"(attendu {ED25519_SIG_LEN})")
+    return signature
 
 
 def build_finished(verify_data: bytes) -> bytes:

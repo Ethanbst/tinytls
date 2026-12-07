@@ -52,3 +52,24 @@ def test_certificate_et_certificate_verify_aller_retour():
     assert m.parse_certificate(m.build_certificate(der)) == der
     sig = bytes(64)
     assert m.parse_certificate_verify(m.build_certificate_verify(sig)) == sig
+
+
+@pytest.mark.parametrize("raw", [
+    m.encode_handshake(11, b"\x00\x00"),                    # longueur du DER tronquée
+    m.encode_handshake(11, b"\x00\x00\x05abc"),             # longueur annoncée 5, reçue 3
+    m.encode_handshake(11, b"\x00\x00\x00"),                # certificat vide
+    m.encode_handshake(15, b"\x00\x40" + bytes(64)),        # mauvais type (CV au lieu de Certificate)
+])
+def test_certificate_mal_forme(raw):
+    with pytest.raises(m.DecodeError):
+        m.parse_certificate(raw)
+
+
+@pytest.mark.parametrize("raw", [
+    m.encode_handshake(15, b"\x00"),                        # longueur tronquée
+    m.encode_handshake(15, b"\x00\x40" + bytes(63)),        # longueur annoncée 64, reçue 63
+    m.encode_handshake(15, b"\x00\x20" + bytes(32)),        # cohérent mais pas 64 octets
+])
+def test_certificate_verify_mal_forme(raw):
+    with pytest.raises(m.DecodeError):
+        m.parse_certificate_verify(raw)
