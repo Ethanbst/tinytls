@@ -17,6 +17,9 @@ Rôle A (transport / record / journal).
 
 from __future__ import annotations
 
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
 from .constants import GCM_IV_LEN, GCM_TAG_LEN
 from .transport import encode_record_header
 
@@ -30,7 +33,10 @@ def compute_nonce(iv: bytes, seq: int) -> bytes:
 
     TODO (rôle A).
     """
-    raise NotImplementedError("compute_nonce")
+    # seq sur 12 octets, aligné à droite (les octets de poids fort valent 0)
+    seq_bytes = seq.to_bytes(GCM_IV_LEN, "big")
+    # XOR octet par octet : zip donne des paires d'entiers, ^ fait le XOR
+    return bytes(a ^ b for a, b in zip(iv, seq_bytes))
 
 
 class RecordProtection:
@@ -63,14 +69,21 @@ class RecordProtection:
 
         TODO (rôle A) : AESGCM(self.key).encrypt(self._next_nonce(), plaintext, aad).
         """
-        raise NotImplementedError("RecordProtection.seal")
+        aad = encode_record_header(content_type, len(plaintext) + GCM_TAG_LEN)
+        nonce = self._next_nonce()  # renvoie le nonce ET incrémente seq (sauf si freeze_seq)
+        return AESGCM(self.key).encrypt(nonce, plaintext, aad)
 
     def open(self, header: bytes, payload: bytes) -> bytes:
         """Déchiffre un payload reçu, header servant d'AAD.
 
         TODO (rôle A) : lever RecordError si le tag est invalide (InvalidTag).
         """
-        raise NotImplementedError("RecordProtection.open")
+        nonce = self._next_nonce()  # même compteur que l'émetteur : 0, 1, 2...
+        try:
+            return AESGCM(self.key).decrypt(nonce, payload, header)
+        except InvalidTag as e:
+            # chiffré, en-tête (AAD), clé ou nonce différents : le record est rejeté
+            raise RecordError("tag GCM invalide : record altéré ou mauvaise clé") from e
 
 
 __all__ = ["RecordError", "RecordProtection", "compute_nonce", "encode_record_header", "GCM_TAG_LEN"]
