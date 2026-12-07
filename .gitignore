@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+.env
+
+# Clés et certificats générés (scripts/gen_certs.py) : ne jamais les committer
+certs/
+*.key
+*.pem
+
+# Traces et captures de démo
+*.log
+*.pcap
+*.pcapng
+keylog*.txt
+journal*.txt
+
+# Éditeurs / OS
+.vscode/
+.idea/
+.DS_Store
