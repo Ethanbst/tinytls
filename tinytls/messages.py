@@ -1,0 +1,166 @@
+"""Messages de handshake et échange X25519 (brique 1).
+
+Chaque message de handshake est encadré ainsi (RFC 8446 §4) :
+
+    msg_type (1) | longueur (3) | corps (longueur)
+
+Corps simplifiés utilisés par TinyTLS (voir docs/protocole.md) :
+
+    ClientHello       : random (32) | key_share X25519 (32)
+    ServerHello       : random (32) | key_share X25519 (32)
+    Certificate       : longueur (3) | certificat X.509 DER
+    CertificateVerify : longueur (2) | signature Ed25519 (64)
+    Finished          : verify_data (32)
+
+Le haché de transcription porte sur les messages de handshake COMPLETS
+(en-tête de 4 octets inclus), jamais sur l'en-tête de record.
+
+Rôle A pour Hello/X25519, rôle C pour Certificate/CertificateVerify.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
+
+from .constants import (HANDSHAKE_HEADER_LEN, HS_CERTIFICATE, HS_CERTIFICATE_VERIFY,
+                        HS_CLIENT_HELLO, HS_FINISHED, HS_SERVER_HELLO, RANDOM_LEN,
+                        X25519_KEY_LEN)
+
+
+class DecodeError(Exception):
+    """Message mal formé."""
+
+
+# ---------------------------------------------------------------------------
+# Encadrement des messages de handshake (fourni)
+# ---------------------------------------------------------------------------
+
+def encode_handshake(msg_type: int, body: bytes) -> bytes:
+    """Ajoute l'en-tête type (1) | longueur (3) devant le corps."""
+    return bytes([msg_type]) + len(body).to_bytes(3, "big") + body
+
+
+def decode_handshake(data: bytes) -> tuple[int, bytes]:
+    """Inverse de encode_handshake. Renvoie (msg_type, corps)."""
+    if len(data) < HANDSHAKE_HEADER_LEN:
+        raise DecodeError("en-tête de handshake tronqué")
+    msg_type = data[0]
+    length = int.from_bytes(data[1:4], "big")
+    body = data[4:]
+    if len(body) != length:
+        raise DecodeError(f"longueur annoncée {length}, reçue {len(body)}")
+    return msg_type, body
+
+
+def expect(data: bytes, msg_type: int) -> bytes:
+    """Décode un message et vérifie son type. Renvoie le corps."""
+    got, body = decode_handshake(data)
+    if got != msg_type:
+        raise DecodeError(f"type de message inattendu : {got} (attendu {msg_type})")
+    return body
+
+
+# ---------------------------------------------------------------------------
+# X25519
+# ---------------------------------------------------------------------------
+
+def generate_key_share() -> tuple[X25519PrivateKey, bytes]:
+    """Génère une paire X25519 éphémère.
+
+    Renvoie (clé privée, clé publique brute de 32 octets).
+
+    TODO (rôle A) : utiliser X25519PrivateKey.generate() puis exporter la clé
+    publique au format Raw (serialization.Encoding.Raw / PublicFormat.Raw).
+    """
+    raise NotImplementedError("generate_key_share")
+
+
+def compute_shared_secret(private_key: X25519PrivateKey, peer_public: bytes) -> bytes:
+    """Calcule le secret partagé ECDHE (32 octets) à partir du partage du pair.
+
+    TODO (rôle A) : reconstruire la clé publique du pair avec
+    X25519PublicKey.from_public_bytes puis appeler private_key.exchange.
+    Penser à refuser un partage de mauvaise taille.
+    """
+    raise NotImplementedError("compute_shared_secret")
+
+
+# ---------------------------------------------------------------------------
+# ClientHello / ServerHello
+# ---------------------------------------------------------------------------
+
+@dataclass
+class Hello:
+    """Corps commun à ClientHello et ServerHello : random | key_share."""
+
+    random: bytes
+    key_share: bytes
+
+    def body(self) -> bytes:
+        """TODO (rôle A) : concaténer random (32) et key_share (32), en vérifiant les tailles."""
+        raise NotImplementedError("Hello.body")
+
+    @classmethod
+    def from_body(cls, body: bytes) -> "Hello":
+        """TODO (rôle A) : découper le corps et lever DecodeError si la taille ne vaut pas 64."""
+        raise NotImplementedError("Hello.from_body")
+
+
+def build_client_hello(random: bytes, key_share: bytes) -> bytes:
+    return encode_handshake(HS_CLIENT_HELLO, Hello(random, key_share).body())
+
+
+def build_server_hello(random: bytes, key_share: bytes) -> bytes:
+    return encode_handshake(HS_SERVER_HELLO, Hello(random, key_share).body())
+
+
+def parse_client_hello(data: bytes) -> Hello:
+    return Hello.from_body(expect(data, HS_CLIENT_HELLO))
+
+
+def parse_server_hello(data: bytes) -> Hello:
+    return Hello.from_body(expect(data, HS_SERVER_HELLO))
+
+
+# ---------------------------------------------------------------------------
+# Certificate / CertificateVerify / Finished (format seulement)
+# ---------------------------------------------------------------------------
+
+def build_certificate(cert_der: bytes) -> bytes:
+    """TODO (rôle C) : corps = longueur du DER sur 3 octets | DER."""
+    raise NotImplementedError("build_certificate")
+
+
+def parse_certificate(data: bytes) -> bytes:
+    """TODO (rôle C) : renvoyer le DER, après vérification de la longueur."""
+    raise NotImplementedError("parse_certificate")
+
+
+def build_certificate_verify(signature: bytes) -> bytes:
+    """TODO (rôle C) : corps = longueur de la signature sur 2 octets | signature."""
+    raise NotImplementedError("build_certificate_verify")
+
+
+def parse_certificate_verify(data: bytes) -> bytes:
+    """TODO (rôle C) : renvoyer la signature."""
+    raise NotImplementedError("parse_certificate_verify")
+
+
+def build_finished(verify_data: bytes) -> bytes:
+    return encode_handshake(HS_FINISHED, verify_data)
+
+
+def parse_finished(data: bytes) -> bytes:
+    return expect(data, HS_FINISHED)
+
+
+__all__ = [
+    "DecodeError", "Hello", "encode_handshake", "decode_handshake", "expect",
+    "generate_key_share", "compute_shared_secret",
+    "build_client_hello", "build_server_hello", "parse_client_hello", "parse_server_hello",
+    "build_certificate", "parse_certificate", "build_certificate_verify",
+    "parse_certificate_verify", "build_finished", "parse_finished",
+    "RANDOM_LEN", "X25519_KEY_LEN", "HS_CERTIFICATE", "HS_CERTIFICATE_VERIFY",
+]
