@@ -33,6 +33,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import hmac
+
+import hashlib
+
 from .constants import AES_KEY_LEN, GCM_IV_LEN, HASH_LEN
 
 ZEROS = bytes(HASH_LEN)
@@ -62,7 +66,8 @@ class Transcript:
 
         hashlib.sha256 ou cryptography.hazmat.primitives.hashes conviennent.
         """
-        raise NotImplementedError("Transcript.digest")
+        message = b"".join(self.messages)
+        return hashlib.sha256(message).digest()
 
 
 # ---------------------------------------------------------------------------
@@ -76,7 +81,7 @@ def hkdf_extract(salt: bytes, ikm: bytes) -> bytes:
     cryptography.hazmat.primitives.hmac. Ne pas utiliser la classe HKDF toute
     faite de cryptography : le but est de comprendre les deux étapes.
     """
-    raise NotImplementedError("hkdf_extract")
+    return hmac.new(salt, ikm, hashlib.sha256).digest()
 
 
 def hkdf_expand(prk: bytes, info: bytes, length: int) -> bytes:
@@ -86,7 +91,15 @@ def hkdf_expand(prk: bytes, info: bytes, length: int) -> bytes:
 
     TODO (rôle B).
     """
-    raise NotImplementedError("hkdf_expand")
+    precedant = b""
+    okm = b""
+
+    for i in range(1, (length + HASH_LEN - 1) // HASH_LEN + 1):
+        t = hmac.new(prk, precedant + info + bytes([i]), hashlib.sha256).digest()
+        okm += t
+        precedant = t
+
+    return okm[:length]
 
 
 def hkdf_label(label: str, context: bytes, length: int) -> bytes:
@@ -98,7 +111,18 @@ def hkdf_label(label: str, context: bytes, length: int) -> bytes:
 
     TODO (rôle B).
     """
-    raise NotImplementedError("hkdf_label")
+    label_bytes = b"tls13 " + label.encode()
+    length_field = length.to_bytes(2, "big")
+    label_length_field = len(label_bytes).to_bytes(1, "big")
+    context_length_field = len(context).to_bytes(1, "big")
+
+    return b"".join((
+        length_field,
+        label_length_field,
+        label_bytes,
+        context_length_field,
+        context,
+    ))
 
 
 def hkdf_expand_label(secret: bytes, label: str, context: bytes, length: int) -> bytes:
@@ -114,7 +138,7 @@ def derive_secret(secret: bytes, label: str, transcript_hash: bytes) -> bytes:
 
     TODO (rôle B) : hkdf_expand_label(secret, label, transcript_hash, 32).
     """
-    raise NotImplementedError("derive_secret")
+    return hkdf_expand_label(secret, label, transcript_hash, HASH_LEN)
 
 
 # ---------------------------------------------------------------------------
@@ -131,7 +155,9 @@ class TrafficKeys:
     @classmethod
     def from_secret(cls, secret: bytes) -> "TrafficKeys":
         """TODO (rôle B) : key = Expand-Label(secret, "key", "", 16), iv = Expand-Label(secret, "iv", "", 12)."""
-        raise NotImplementedError("TrafficKeys.from_secret")
+        key = hkdf_expand_label(secret, "key", b"", AES_KEY_LEN)
+        iv = hkdf_expand_label(secret, "iv", b"", GCM_IV_LEN)
+        return cls(key=key, iv=iv)
 
 
 class KeySchedule:
@@ -158,7 +184,18 @@ class KeySchedule:
 
         TODO (rôle B) : suivre le schéma en tête de fichier.
         """
-        raise NotImplementedError("KeySchedule.derive_handshake_secrets")
+        # Étage 1 : salt = 0 (en haut), IKM = 0 (à gauche, pas de PSK)
+        self.early_secret = hkdf_extract(ZEROS, ZEROS)
+
+        # Passage à l'étage suivant : contexte = SHA-256(b""), pas b""
+        derived = derive_secret(self.early_secret, "derived", hashlib.sha256(b"").digest())
+
+        # Étage 2 : salt = derived (en haut), IKM = secret ECDHE (à gauche)
+        self.handshake_secret = hkdf_extract(derived, ecdhe)
+
+        # Les deux branches, liées à la transcription ClientHello..ServerHello
+        self.client_hs_traffic = derive_secret(self.handshake_secret, "c hs traffic", hash_ch_sh)
+        self.server_hs_traffic = derive_secret(self.handshake_secret, "s hs traffic", hash_ch_sh)
 
     def derive_application_secrets(self, hash_ch_sf: bytes) -> None:
         """Calcule master_secret et les deux secrets « ap traffic ».
@@ -167,7 +204,15 @@ class KeySchedule:
 
         TODO (rôle B).
         """
-        raise NotImplementedError("KeySchedule.derive_application_secrets")
+        # Passage à l'étage suivant : même piège, contexte = SHA-256(b"")
+        derived = derive_secret(self.handshake_secret, "derived", hashlib.sha256(b"").digest())
+
+        # Étage 3 : salt = derived (en haut), IKM = 0 (à gauche, plus d'ECDHE ici)
+        self.master_secret = hkdf_extract(derived, ZEROS)
+
+        # Les deux branches, liées à la transcription ClientHello..Finished serveur
+        self.client_ap_traffic = derive_secret(self.master_secret, "c ap traffic", hash_ch_sf)
+        self.server_ap_traffic = derive_secret(self.master_secret, "s ap traffic", hash_ch_sf)
 
     def keylog_lines(self, client_random: bytes) -> list[str]:
         """Lignes au format SSLKEYLOGFILE (extension Wireshark, facultatif).
