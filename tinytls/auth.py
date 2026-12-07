@@ -16,9 +16,13 @@ import datetime as dt
 from pathlib import Path
 
 from cryptography import x509
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from cryptography.x509.oid import NameOID
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (Ed25519PrivateKey,
+                                                               Ed25519PublicKey)
+from cryptography.x509.oid import NameOID, SignatureAlgorithmOID
+
+from .constants import ED25519_SIG_LEN, HASH_LEN
 
 # RFC 8446 §4.4.3 : 64 espaces | chaîne de contexte | 0x00 | haché de transcription
 CV_PREFIX = b"\x20" * 64
@@ -120,7 +124,49 @@ def verify_server_certificate(cert_der: bytes, ca_cert: x509.Certificate,
       4. le nom attendu figure dans le CN ou dans le SubjectAlternativeName ;
       5. la clé publique est bien une clé Ed25519.
     """
-    raise NotImplementedError("verify_server_certificate")
+    try:
+        cert = cert_from_der(cert_der)
+    except ValueError as exc:
+        raise AuthError(f"certificat illisible : {exc}") from exc
+
+    # 1. Émetteur
+    if cert.issuer != ca_cert.subject:
+        raise AuthError(f"émetteur inconnu : {cert.issuer.rfc4514_string()}")
+
+    # 2. Signature de la CA (le nom seul ne prouve rien : n'importe qui peut
+    #    créer une CA qui s'appelle « TinyTLS CA »)
+    if cert.signature_algorithm_oid != SignatureAlgorithmOID.ED25519:
+        raise AuthError("le certificat n'est pas signé avec Ed25519")
+    ca_public = ca_cert.public_key()
+    if not isinstance(ca_public, Ed25519PublicKey):
+        raise AuthError("la clé de la CA n'est pas une clé Ed25519")
+    try:
+        ca_public.verify(cert.signature, cert.tbs_certificate_bytes)
+    except InvalidSignature as exc:
+        raise AuthError("signature de la CA invalide") from exc
+
+    # 3. Période de validité
+    now = dt.datetime.now(dt.timezone.utc)
+    if not cert.not_valid_before_utc <= now <= cert.not_valid_after_utc:
+        raise AuthError("certificat hors de sa période de validité")
+
+    # 4. Nom : si le SAN existe, lui seul fait foi (RFC 6125 §6.4.4) ;
+    #    sinon on se rabat sur le CN. Les noms DNS ne sont pas sensibles à la casse.
+    expected = expected_name.lower()
+    try:
+        san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName)
+        names = san.value.get_values_for_type(x509.DNSName)
+    except x509.ExtensionNotFound:
+        names = [str(attr.value)
+                 for attr in cert.subject.get_attributes_for_oid(NameOID.COMMON_NAME)]
+    if expected not in (n.lower() for n in names):
+        raise AuthError(f"le certificat n'est pas valable pour « {expected_name} »")
+
+    # 5. Clé publique du serveur
+    if not isinstance(cert.public_key(), Ed25519PublicKey):
+        raise AuthError("la clé du certificat n'est pas une clé Ed25519")
+
+    return cert
 
 
 # ---------------------------------------------------------------------------
@@ -133,14 +179,16 @@ def certificate_verify_content(transcript_hash: bytes) -> bytes:
     Le haché est celui de la transcription de ClientHello à Certificate inclus.
     Question pour les diapos : à quoi servent les 64 espaces et la chaîne de contexte ?
 
-    TODO (rôle C).
     """
-    raise NotImplementedError("certificate_verify_content")
+    if len(transcript_hash) != HASH_LEN:
+        raise ValueError(f"haché de transcription de {len(transcript_hash)} octets "
+                         f"(attendu {HASH_LEN})")
+    return CV_PREFIX + CV_CONTEXT_SERVER + b"\x00" + transcript_hash
 
 
 def sign_certificate_verify(server_key: Ed25519PrivateKey, transcript_hash: bytes) -> bytes:
-    """Signature Ed25519 (64 octets) du contenu ci-dessus. TODO (rôle C)."""
-    raise NotImplementedError("sign_certificate_verify")
+    """Signature Ed25519 (64 octets) du contenu ci-dessus."""
+    return server_key.sign(certificate_verify_content(transcript_hash))
 
 
 def verify_certificate_verify(cert: x509.Certificate, signature: bytes,
@@ -150,7 +198,13 @@ def verify_certificate_verify(cert: x509.Certificate, signature: bytes,
     Lever AuthError si elle est invalide (attraper InvalidSignature).
     C'est CETTE vérification que le client « naïf » saute, et que l'homme du
     milieu exploite.
-
-    TODO (rôle C).
     """
-    raise NotImplementedError("verify_certificate_verify")
+    public = cert.public_key()
+    if not isinstance(public, Ed25519PublicKey):
+        raise AuthError("la clé du certificat n'est pas une clé Ed25519")
+    if len(signature) != ED25519_SIG_LEN:
+        raise AuthError(f"signature de {len(signature)} octets (attendu {ED25519_SIG_LEN})")
+    try:
+        public.verify(signature, certificate_verify_content(transcript_hash))
+    except InvalidSignature as exc:
+        raise AuthError("CertificateVerify invalide") from exc
