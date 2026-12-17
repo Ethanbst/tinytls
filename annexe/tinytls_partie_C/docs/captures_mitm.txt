@@ -1,0 +1,130 @@
+################################################################
+# Scénario 1a : vrai certificat relayé, CertificateVerify faux, client VULNÉRABLE
+################################################################
+$ python scripts/server.py --port 4434
+$ python attacks/mitm.py --mode real-cert
+$ python scripts/client.py --skip-cert-verify
+
+--- terminal du client ---
+[client] ATTENTION : vérifications désactivées, client vulnérable
+[client] handshake terminé, mais le serveur n'est PAS authentifié
+[client] envoyé : virement 10 € vers Bob
+[client] réponse : reçu : virement 99 € vers Bob
+[client] envoyé : solde du compte ?
+[client] réponse : reçu : solde du compte ?
+[client] envoyé : au revoir
+[client] réponse : reçu : au revoir
+
+--- terminal du proxy ---
+[mitm] en écoute sur 127.0.0.1:4433, relaie vers 127.0.0.1:4434 (mode real-cert)
+[mitm] client connecté
+[mitm] handshake 2 (proxy ↔ serveur) réussi
+[mitm] présente le VRAI certificat du serveur, CertificateVerify signé avec la clé du proxy (donc faux)
+[mitm] handshake 1 (client ↔ proxy) réussi : le client a accepté
+[mitm] le proxy détient les clés des deux sessions et voit tout en clair
+[mitm] client → serveur : 'virement 10 € vers Bob' MODIFIÉ en 'virement 99 € vers Bob'
+[mitm] serveur → client : 'reçu : virement 99 € vers Bob' (lu en clair, relayé)
+[mitm] client → serveur : 'solde du compte ?' (lu en clair, relayé)
+[mitm] serveur → client : 'reçu : solde du compte ?' (lu en clair, relayé)
+[mitm] client → serveur : 'au revoir' (lu en clair, relayé)
+[mitm] serveur → client : 'reçu : au revoir' (lu en clair, relayé)
+
+--- terminal du serveur ---
+[serveur] en écoute sur 127.0.0.1:4434
+[serveur] nouvelle connexion
+[serveur] handshake terminé, clés applicatives en place
+[serveur] reçu : virement 99 € vers Bob
+[serveur] reçu : solde du compte ?
+[serveur] reçu : au revoir
+[serveur] le client a fermé la connexion
+
+
+################################################################
+# Scénario 1b : vrai certificat relayé, CertificateVerify faux, client CORRECT
+################################################################
+$ python scripts/server.py --port 4434
+$ python attacks/mitm.py --mode real-cert
+$ python scripts/client.py 
+
+--- terminal du client ---
+[client] ÉCHEC : signature CertificateVerify invalide → alerte decrypt_error envoyée, connexion fermée
+
+--- terminal du proxy ---
+[mitm] en écoute sur 127.0.0.1:4433, relaie vers 127.0.0.1:4434 (mode real-cert)
+[mitm] client connecté
+[mitm] handshake 2 (proxy ↔ serveur) réussi
+[mitm] présente le VRAI certificat du serveur, CertificateVerify signé avec la clé du proxy (donc faux)
+[mitm] le client a refusé : alerte decrypt_error reçue → attaque détectée
+
+--- terminal du serveur ---
+[serveur] en écoute sur 127.0.0.1:4434
+[serveur] nouvelle connexion
+[serveur] handshake terminé, clés applicatives en place
+[serveur] le client a fermé la connexion
+
+
+################################################################
+# Scénario 2a : certificat du proxy (fausse CA), client CORRECT
+################################################################
+$ python scripts/server.py --port 4434
+$ python attacks/mitm.py --mode own-cert
+$ python scripts/client.py 
+
+--- terminal du client ---
+[client] ÉCHEC : signature de la CA invalide → alerte bad_certificate envoyée, connexion fermée
+
+--- terminal du proxy ---
+[mitm] en écoute sur 127.0.0.1:4433, relaie vers 127.0.0.1:4434 (mode own-cert)
+[mitm] client connecté
+[mitm] handshake 2 (proxy ↔ serveur) réussi
+[mitm] présente SON PROPRE certificat (fausse CA), CertificateVerify correctement signé
+[mitm] le client a refusé : alerte bad_certificate reçue → attaque détectée
+
+--- terminal du serveur ---
+[serveur] en écoute sur 127.0.0.1:4434
+[serveur] nouvelle connexion
+[serveur] handshake terminé, clés applicatives en place
+[serveur] le client a fermé la connexion
+
+
+################################################################
+# Scénario 2b : certificat du proxy (fausse CA), client qui ignore aussi la CA
+################################################################
+$ python scripts/server.py --port 4434
+$ python attacks/mitm.py --mode own-cert
+$ python scripts/client.py --skip-ca
+
+--- terminal du client ---
+[client] ATTENTION : vérifications désactivées, client vulnérable
+[client] handshake terminé, mais le serveur n'est PAS authentifié
+[client] envoyé : virement 10 € vers Bob
+[client] réponse : reçu : virement 99 € vers Bob
+[client] envoyé : solde du compte ?
+[client] réponse : reçu : solde du compte ?
+[client] envoyé : au revoir
+[client] réponse : reçu : au revoir
+
+--- terminal du proxy ---
+[mitm] en écoute sur 127.0.0.1:4433, relaie vers 127.0.0.1:4434 (mode own-cert)
+[mitm] client connecté
+[mitm] handshake 2 (proxy ↔ serveur) réussi
+[mitm] présente SON PROPRE certificat (fausse CA), CertificateVerify correctement signé
+[mitm] handshake 1 (client ↔ proxy) réussi : le client a accepté
+[mitm] le proxy détient les clés des deux sessions et voit tout en clair
+[mitm] client → serveur : 'virement 10 € vers Bob' MODIFIÉ en 'virement 99 € vers Bob'
+[mitm] serveur → client : 'reçu : virement 99 € vers Bob' (lu en clair, relayé)
+[mitm] client → serveur : 'solde du compte ?' (lu en clair, relayé)
+[mitm] serveur → client : 'reçu : solde du compte ?' (lu en clair, relayé)
+[mitm] client → serveur : 'au revoir' (lu en clair, relayé)
+[mitm] serveur → client : 'reçu : au revoir' (lu en clair, relayé)
+
+--- terminal du serveur ---
+[serveur] en écoute sur 127.0.0.1:4434
+[serveur] nouvelle connexion
+[serveur] handshake terminé, clés applicatives en place
+[serveur] reçu : virement 99 € vers Bob
+[serveur] reçu : solde du compte ?
+[serveur] reçu : au revoir
+[serveur] le client a fermé la connexion
+
+
