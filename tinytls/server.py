@@ -18,6 +18,9 @@ Déroulé (une flèche = un record) :
 Lancement :
     python scripts/gen_certs.py
     python -m tinytls.server --port 4433
+
+Le serveur accepte les deux modes sans option : X25519 seul, ou l'échange hybride
+X25519 + ML-KEM-768 si le client est lancé avec --hybride (extension).
 """
 
 from __future__ import annotations
@@ -54,14 +57,18 @@ def server_handshake(sock: socket.socket, server_key: Ed25519PrivateKey,
     ch = messages.parse_client_hello(ch_raw)
     transcript.add(ch_raw)
 
-    # 2. ServerHello
-    priv, pub = messages.generate_key_share()
+    # 2. ServerHello. Le serveur suit le mode du client, reconnu à la taille de
+    #    son key_share : X25519 seul (32 octets) ou hybride X25519 + ML-KEM-768
+    #    (1216 octets, extension). En hybride, le key_share du serveur contient
+    #    le chiffré ML-KEM : le secret est donc calculé avant l'envoi.
+    pub, ecdhe = messages.server_key_exchange(ch.key_share)
     sh_raw = messages.build_server_hello(os.urandom(RANDOM_LEN), pub)
     conn.send_handshake(sh_raw)
     transcript.add(sh_raw)
+    if messages.is_hybrid_share(ch.key_share):
+        conn.journal.note("échange hybride X25519 + ML-KEM-768 : secret de 64 octets")
 
-    # 3. Secret ECDHE et clés de handshake
-    ecdhe = messages.compute_shared_secret(priv, ch.key_share)
+    # 3. Clés de handshake
     ks.derive_handshake_secrets(ecdhe, transcript.digest())
     s_hs = TrafficKeys.from_secret(ks.server_hs_traffic)
     c_hs = TrafficKeys.from_secret(ks.client_hs_traffic)

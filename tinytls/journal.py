@@ -16,7 +16,8 @@ from typing import TextIO
 
 from .constants import (GCM_TAG_LEN, HANDSHAKE_HEADER_LEN, HS_CERTIFICATE,
                         HS_CERTIFICATE_VERIFY, HS_CLIENT_HELLO, HS_FINISHED,
-                        HS_SERVER_HELLO, RANDOM_LEN, RECORD_HEADER_LEN)
+                        HS_SERVER_HELLO, HYBRID_CLIENT_SHARE_LEN, HYBRID_SERVER_SHARE_LEN,
+                        MLKEM768_CT_LEN, MLKEM768_PK_LEN, RANDOM_LEN, RECORD_HEADER_LEN)
 
 Fields = list[tuple[str, bytes]]
 
@@ -66,9 +67,19 @@ def handshake_fields(message: bytes) -> Fields:
         HS_CERTIFICATE_VERIFY: ([("longueur signature", 2)], "signature Ed25519"),
         HS_FINISHED: ([], "verify_data"),
     }
+    # Extension hybride : le key_share commence par la partie ML-KEM-768.
+    hybrid_formats = {
+        (HS_CLIENT_HELLO, HYBRID_CLIENT_SHARE_LEN): ("clé publique ML-KEM-768", MLKEM768_PK_LEN),
+        (HS_SERVER_HELLO, HYBRID_SERVER_SHARE_LEN): ("chiffré ML-KEM-768", MLKEM768_CT_LEN),
+    }
     header = _split(message[:HANDSHAKE_HEADER_LEN], [("msg_type", 1)], "longueur")
-    parts, last = body_formats.get(message[0] if message else None, ([], "corps"))
-    return header + _split(message[HANDSHAKE_HEADER_LEN:], parts, last)
+    msg_type = message[0] if message else None
+    body = message[HANDSHAKE_HEADER_LEN:]
+    parts, last = body_formats.get(msg_type, ([], "corps"))
+    hybrid = hybrid_formats.get((msg_type, len(body) - RANDOM_LEN))
+    if hybrid:
+        parts = parts + [hybrid]
+    return header + _split(body, parts, last)
 
 
 def record_fields(raw: bytes, encrypted: bool) -> Fields:

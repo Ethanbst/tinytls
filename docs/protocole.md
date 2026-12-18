@@ -37,6 +37,20 @@ msg_type (1) | longueur (3) | corps
 | CertificateVerify | 15 | longueur (2) \| signature Ed25519 (64) |
 | Finished | 20 | verify_data (32) |
 
+### Extension : échange hybride X25519 + ML-KEM-768
+
+Si le client est lancé avec `--hybride`, seuls les key_share changent :
+
+| Message | corps |
+|---------|-------|
+| ClientHello | random (32) \| clé publique ML-KEM-768 (1184) \| key_share X25519 (32) |
+| ServerHello | random (32) \| chiffré ML-KEM-768 (1088) \| key_share X25519 (32) |
+
+Le serveur reconnaît le mode à la taille du key_share du ClientHello (32 ou
+1216 octets) et répond dans le même mode. Le secret d'entrée de HKDF-Extract
+devient `secret ML-KEM (32) | secret X25519 (32)` ; le reste du calendrier est
+identique. Détails : `docs/rapport_extension_hybride.md`.
+
 ## Déroulé et transcription
 
 ```
