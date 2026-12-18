@@ -100,6 +100,11 @@ class Mitm:
             except PeerAlert as exc:
                 log(f"le client a refusé : alerte {exc.alert_name} reçue → attaque détectée")
                 return "detecte"
+            except TransportError:
+                # Sous Windows, le client qui refuse ferme sa socket avec des octets
+                # non lus : la fermeture part en RST et l'alerte peut être perdue.
+                log("le client a coupé la connexion pendant le handshake → attaque détectée")
+                return "detecte"
             log("handshake 1 (client ↔ proxy) réussi : le client a accepté")
             log("le proxy détient les clés des deux sessions et voit tout en clair")
 
