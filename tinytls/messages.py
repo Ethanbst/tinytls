@@ -22,7 +22,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
 
 from .constants import (ED25519_SIG_LEN, HANDSHAKE_HEADER_LEN, HS_CERTIFICATE,
                         HS_CERTIFICATE_VERIFY, HS_CLIENT_HELLO, HS_FINISHED,
@@ -70,21 +71,25 @@ def generate_key_share() -> tuple[X25519PrivateKey, bytes]:
     """Génère une paire X25519 éphémère.
 
     Renvoie (clé privée, clé publique brute de 32 octets).
-
-    TODO (rôle A) : utiliser X25519PrivateKey.generate() puis exporter la clé
-    publique au format Raw (serialization.Encoding.Raw / PublicFormat.Raw).
     """
-    raise NotImplementedError("generate_key_share")
+    private_key = X25519PrivateKey.generate()
+    public_bytes = private_key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    return private_key, public_bytes
 
 
 def compute_shared_secret(private_key: X25519PrivateKey, peer_public: bytes) -> bytes:
     """Calcule le secret partagé ECDHE (32 octets) à partir du partage du pair.
 
-    TODO (rôle A) : reconstruire la clé publique du pair avec
-    X25519PublicKey.from_public_bytes puis appeler private_key.exchange.
-    Penser à refuser un partage de mauvaise taille.
+    Lève DecodeError si le partage n'a pas la bonne taille ou s'il donne un
+    secret nul (point d'ordre faible, refus exigé par la RFC 8446 §7.4.2).
     """
-    raise NotImplementedError("compute_shared_secret")
+    if len(peer_public) != X25519_KEY_LEN:
+        raise DecodeError(f"partage X25519 de {len(peer_public)} octets (attendu {X25519_KEY_LEN})")
+    try:
+        return private_key.exchange(X25519PublicKey.from_public_bytes(peer_public))
+    except ValueError as e:
+        raise DecodeError("partage X25519 invalide") from e
 
 
 # ---------------------------------------------------------------------------
@@ -99,13 +104,20 @@ class Hello:
     key_share: bytes
 
     def body(self) -> bytes:
-        """TODO (rôle A) : concaténer random (32) et key_share (32), en vérifiant les tailles."""
-        raise NotImplementedError("Hello.body")
+        """Corps de 64 octets : random (32) | key_share (32)."""
+        if len(self.random) != RANDOM_LEN:
+            raise ValueError(f"random de {len(self.random)} octets (attendu {RANDOM_LEN})")
+        if len(self.key_share) != X25519_KEY_LEN:
+            raise ValueError(f"key_share de {len(self.key_share)} octets (attendu {X25519_KEY_LEN})")
+        return self.random + self.key_share
 
     @classmethod
     def from_body(cls, body: bytes) -> "Hello":
-        """TODO (rôle A) : découper le corps et lever DecodeError si la taille ne vaut pas 64."""
-        raise NotImplementedError("Hello.from_body")
+        """Inverse de body(). Lève DecodeError si la taille ne vaut pas 64."""
+        if len(body) != RANDOM_LEN + X25519_KEY_LEN:
+            raise DecodeError(f"Hello : corps de {len(body)} octets "
+                              f"(attendu {RANDOM_LEN + X25519_KEY_LEN})")
+        return cls(random=body[:RANDOM_LEN], key_share=body[RANDOM_LEN:])
 
 
 def build_client_hello(random: bytes, key_share: bytes) -> bytes:
