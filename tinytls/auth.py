@@ -4,8 +4,8 @@ Modèle de confiance de TinyTLS (volontairement minimal) :
     - une petite autorité (CA) Ed25519 auto-signée, que le client connaît ;
     - un certificat serveur Ed25519 signé par cette CA, pour le nom « localhost ».
 
-Les fonctions de GÉNÉRATION sont fournies (c'est de l'outillage). Les
-VÉRIFICATIONS et la signature du CertificateVerify sont à écrire.
+Le module génère ces certificats, les vérifie côté client, puis signe et vérifie
+le CertificateVerify.
 
 Rôle C (authentification / attaques).
 """
@@ -109,14 +109,14 @@ def cert_from_der(der: bytes) -> x509.Certificate:
 
 
 # ---------------------------------------------------------------------------
-# Vérification du certificat (à écrire)
+# Vérification du certificat
 # ---------------------------------------------------------------------------
 
 def verify_server_certificate(cert_der: bytes, ca_cert: x509.Certificate,
                               expected_name: str = "localhost") -> x509.Certificate:
     """Vérifie le certificat reçu et le renvoie s'il est acceptable.
 
-    TODO (rôle C), lever AuthError à la moindre anomalie :
+    Lève AuthError à la moindre anomalie :
       1. l'émetteur (issuer) est bien le sujet de la CA ;
       2. la signature du certificat est valide sous la clé publique de la CA
          (ca_cert.public_key().verify(cert.signature, cert.tbs_certificate_bytes)) ;
@@ -170,7 +170,7 @@ def verify_server_certificate(cert_der: bytes, ca_cert: x509.Certificate,
 
 
 # ---------------------------------------------------------------------------
-# CertificateVerify (à écrire)
+# CertificateVerify
 # ---------------------------------------------------------------------------
 
 def certificate_verify_content(transcript_hash: bytes) -> bytes:

@@ -29,19 +29,20 @@ class FinishedError(Exception):
 
 
 def finished_key(base_key: bytes) -> bytes:
-    """TODO (rôle B) : hkdf_expand_label(base_key, "finished", b"", 32)."""
+    """hkdf_expand_label(base_key, "finished", b"", 32)."""
     return hkdf_expand_label(base_key, "finished", b"", HASH_LEN)
 
 
 def compute_verify_data(base_key: bytes, transcript_hash: bytes) -> bytes:
-    """TODO (rôle B) : HMAC-SHA256(finished_key(base_key), transcript_hash)."""
+    """HMAC-SHA256(finished_key(base_key), transcript_hash)."""
     return hmac.new(finished_key(base_key), transcript_hash, hashlib.sha256).digest()
 
 
 def check_verify_data(base_key: bytes, transcript_hash: bytes, received: bytes) -> None:
     """Lève FinishedError si received ne correspond pas.
 
-    TODO (rôle B) : comparer en temps constant (hmac.compare_digest). Pourquoi ?
+    Comparaison en temps constant (hmac.compare_digest) : sa durée ne révèle pas
+    combien d'octets de received sont corrects.
     """
     expected = compute_verify_data(base_key, transcript_hash)
     if not hmac.compare_digest(expected, received):
