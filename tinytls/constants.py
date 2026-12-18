@@ -45,6 +45,13 @@ AES_KEY_LEN = 16       # AES-128-GCM
 GCM_IV_LEN = 12        # IV « statique » dérivé du secret de trafic
 GCM_TAG_LEN = 16
 
+# --- Extension : échange hybride X25519 + ML-KEM-768 (FIPS 203) ------------
+MLKEM768_PK_LEN = 1184       # clé publique d'encapsulation ML-KEM-768
+MLKEM768_CT_LEN = 1088       # chiffré ML-KEM-768
+MLKEM768_SS_LEN = 32         # secret partagé ML-KEM-768
+HYBRID_CLIENT_SHARE_LEN = MLKEM768_PK_LEN + X25519_KEY_LEN   # 1216
+HYBRID_SERVER_SHARE_LEN = MLKEM768_CT_LEN + X25519_KEY_LEN   # 1120
+
 # --- Défauts réseau -------------------------------------------------------
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 4433

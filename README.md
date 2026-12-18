@@ -89,12 +89,23 @@ partie de la démo. À valider ensemble.
 Ordre conseillé : A et B en parallèle (ils ne dépendent de rien), C commence
 par `auth.py` puis attaque une fois le handshake complet.
 
-## Extensions possibles (une suffit)
+## Extension réalisée : échange hybride X25519 + ML-KEM-768
 
-- Confronter la trace à un vrai handshake : `openssl s_client`, Wireshark et
-  `SSLKEYLOGFILE` (voir `KeySchedule.keylog_lines`).
-- Échange hybride X25519 + ML-KEM-768, et mesure de la taille des messages.
-- Reprise de session par clé pré-partagée (PSK).
+Le client peut remplacer l'échange X25519 seul par l'échange hybride
+X25519 + ML-KEM-768 (même construction que le groupe `X25519MLKEM768` des
+navigateurs). Le serveur accepte les deux modes sans option.
+
+```bash
+python -m tinytls.client --hybride "bonjour"   # avec le serveur ci-dessus
+python scripts/mesures_hybride.py              # tailles et temps, les deux modes
+```
+
+Explications et résultats : [docs/rapport_extension_hybride.md](docs/rapport_extension_hybride.md)
+et [docs/mesures/hybride.md](docs/mesures/hybride.md). Tests : `tests/test_hybride.py`.
+
+Les deux autres extensions proposées par le sujet n'ont pas été faites :
+comparaison avec `openssl s_client`, Wireshark et `SSLKEYLOGFILE`, et reprise
+de session par clé pré-partagée (PSK).
 
 ## Conventions
 
