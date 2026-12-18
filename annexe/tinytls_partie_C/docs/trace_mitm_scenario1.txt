@@ -1,0 +1,400 @@
+━━ [proxy → serveur] ClientHello · 74 octets
+   champ                     pos  octets                                           valeur
+   msg_type                    0  01                                               1 (ClientHello)
+   length                      1  00 00 46                                         70 octets
+   random                      4  2b 80 61 f4 87 57 5e 40 82 f3 dd 44 4e 52 63 2b  aléa de 32 octets
+                                  d9 59 9d 9d d6 42 dd 0d 20 54 a4 f4 a5 ff 7b 74
+   cipher_suite               36  13 01                                            0x1301 TLS_AES_128_GCM_SHA256
+   group                      38  00 1d                                            0x001d x25519
+   key_len                    40  00 20                                            32 octets
+   public_key                 42  fd ff 38 b6 4e 26 f0 e9 a9 18 c3 3b b6 54 c2 11  clé publique X25519 éphémère
+                                  79 dd 09 9b f6 4d 3f 76 21 df a2 0a db c9 ea 29
+   record : en-tête 16 03 03 00 4a → type 22 (handshake), version 0x0303, longueur 74
+   en clair : le payload est le message ci-dessus
+
+━━ [serveur → proxy] ServerHello · 74 octets
+   champ                     pos  octets                                           valeur
+   msg_type                    0  02                                               2 (ServerHello)
+   length                      1  00 00 46                                         70 octets
+   random                      4  cd 57 fe 87 2d ea 6f cf 36 59 ab f0 e6 30 9d f3  aléa de 32 octets
+                                  ac 80 97 94 6b e9 ac d0 e5 d1 11 48 a8 20 b6 f3
+   cipher_suite               36  13 01                                            0x1301 TLS_AES_128_GCM_SHA256
+   group                      38  00 1d                                            0x001d x25519
+   key_len                    40  00 20                                            32 octets
+   public_key                 42  2d 72 59 6a 5f a7 6b 8c 93 21 5f 66 a3 15 fd f6  clé publique X25519 éphémère
+                                  18 c3 aa f6 f7 a9 5a 22 9a 66 22 37 f8 ca 2f 22
+   record : en-tête 16 03 03 00 4a → type 22 (handshake), version 0x0303, longueur 74
+   en clair : le payload est le message ci-dessus
+
+   [keylog] CLIENT_HANDSHAKE_TRAFFIC_SECRET
+            367c8022a7a984faf0307eb0025994c08de0770b632513d018342e56110c1391
+
+   [keylog] SERVER_HANDSHAKE_TRAFFIC_SECRET
+            fbfc29dc9282c99d7ca2099dd172b447fad061c33b7b4d5641fcdad5f892f0a7
+
+━━ [serveur → proxy] Certificate · 117 octets
+   champ                     pos  octets                                           valeur
+   msg_type                    0  0b                                               11 (Certificate)
+   length                      1  00 00 71                                         113 octets
+   cert_len                    4  00 00 6e                                         110 octets
+   tinycert.name_len           7  0d                                               13
+   tinycert.name               8  74 69 6e 79 74 6c 73 2e 6c 6f 63 61 6c           'tinytls.local'
+   tinycert.public_key        21  97 79 1f 0f 53 27 91 d0 48 5b 09 af 5c 09 e6 dc  clé publique Ed25519 du serveur
+                                  f8 d1 e1 52 b3 3c bb b9 c0 29 1d b4 04 c2 45 36
+   tinycert.ca_signature      53  5d 97 4b 9f 8a d6 c5 eb 5c e3 4d cf 7b 80 06 f3  signature Ed25519 de la CA
+                                  b0 e4 aa b8 d9 bf 0f 7c 80 ff 72 fd bc 70 e5 23
+                                  96 1b 55 a5 23 bd b0 2e ee ea ce ce ac 31 61 ed
+                                  70 5d ec 13 56 e2 3e 00 60 ac 3e b6 6c c5 5b 0a
+   record : en-tête 17 03 03 00 86 → type 23 (application_data), version 0x0303, longueur 134
+   numéro de séquence : 0
+   nonce (iv XOR seq) : bc f9 34 77 32 09 ce 79 5a c1 f8 92
+   chiffré (118 octets) :
+      c4 7c 5f e1 df e4 8c 31 f6 64 3b 45 07 b0 69 8a
+      3f 5d cf e1 f2 6f bd b1 45 61 6d e3 d5 49 d7 e9
+      7b ae 17 84 fa be 45 67 69 6b 0e c7 5c 4d b0 43
+      96 2a 25 8d 9b f8 68 2a 8f ae 75 9f 33 22 28 6f
+      0b b1 86 b8 ae be 90 5a 00 d7 76 e9 ba 99 8f f1
+      f3 91 86 6c da c5 70 cf c4 5b ae 0d a7 8b a9 60
+      c7 de 83 75 32 e4 df 1b 94 85 4b c5 7a 64 b3 38
+      74 5c 2b 8e 71 6f
+   tag GCM : 7e 8c b0 29 69 86 a4 70 4b dc 83 29 1b 7d 8c 27
+   clair déchiffré : type interne 22 (handshake), 117 octets + 1 octet de type
+
+━━ [serveur → proxy] CertificateVerify · 72 octets
+   champ                     pos  octets                                           valeur
+   msg_type                    0  0f                                               15 (CertificateVerify)
+   length                      1  00 00 44                                         68 octets
+   sig_alg                     4  08 07                                            0x0807 ed25519
+   sig_len                     6  00 40                                            64 octets
+   signature                   8  f2 b2 23 b7 b3 ac be 30 d8 3a dc 6e 41 79 3d 78  Ed25519 sur 0x20*64 || contexte || 0x00 || H(CH..Certificate)
+                                  26 ae 68 85 bd 88 58 52 89 ec 48 c5 68 a6 f8 44
+                                  c7 2a 07 02 b7 f2 1c 6f 08 3b 6b 6d 5c 8b d6 e7
+                                  5c 46 ff eb 13 ce b3 4e b3 16 a3 46 1e 17 6d 0a
+   record : en-tête 17 03 03 00 59 → type 23 (application_data), version 0x0303, longueur 89
+   numéro de séquence : 1
+   nonce (iv XOR seq) : bc f9 34 77 32 09 ce 79 5a c1 f8 93
+   chiffré (73 octets) :
+      93 19 63 52 6e 79 cf aa 10 b9 2b f2 04 17 e1 e4
+      57 0a 46 57 f0 64 47 38 bc 7b a9 0d bc d4 52 68
+      91 0f 4e 41 da 0a 76 85 5d c1 98 ae 03 d1 d0 5b
+      70 3d 0f b2 33 3e 91 ae d4 e9 eb 44 7e b8 64 24
+      c6 5e db 80 80 11 3d 5f 8f
+   tag GCM : 52 5b b9 0b d9 dc 21 83 0d a9 7d 94 ef ff 98 be
+   clair déchiffré : type interne 22 (handshake), 72 octets + 1 octet de type
+
+━━ [serveur → proxy] Finished · 36 octets
+   champ                     pos  octets                                           valeur
+   msg_type                    0  14                                               20 (Finished)
+   length                      1  00 00 20                                         32 octets
+   verify_data                 4  d4 c9 32 8d 3a a2 6e 51 40 64 91 4b 5c 7e d8 82  HMAC-SHA256(finished_key, H(transcription))
+                                  22 5f 01 e4 64 e0 34 27 c9 ee 58 51 09 6e 03 bd
+   record : en-tête 17 03 03 00 35 → type 23 (application_data), version 0x0303, longueur 53
+   numéro de séquence : 2
+   nonce (iv XOR seq) : bc f9 34 77 32 09 ce 79 5a c1 f8 90
+   chiffré (37 octets) :
+      34 09 47 35 28 c1 0c fb ae 3a a3 ca 94 ea 34 28
+      a0 7c 52 f6 ba 1f ab 1c ab 67 5f c8 b3 49 c6 7d
+      d2 00 b5 38 74
+   tag GCM : 3d 64 0b 64 1a fb df 65 14 96 58 28 20 70 9b 40
+   clair déchiffré : type interne 22 (handshake), 36 octets + 1 octet de type
+
+   [keylog] CLIENT_TRAFFIC_SECRET_0
+            f4680890af66a27ceeccafe225e373c0efab75f585bd06597ea8286b8b28e4c7
+
+   [keylog] SERVER_TRAFFIC_SECRET_0
+            1ad4f30dc293ca986312fe40f6574aee61f6025f30878e3abbc0f8fa0ef1b135
+
+━━ [proxy → serveur] Finished · 36 octets
+   champ                     pos  octets                                           valeur
+   msg_type                    0  14                                               20 (Finished)
+   length                      1  00 00 20                                         32 octets
+   verify_data                 4  89 fa 65 b8 1d e1 62 59 59 47 a3 ce ad 7a 6f 7f  HMAC-SHA256(finished_key, H(transcription))
+                                  6f b2 cb 1f 89 01 c3 b5 8f b8 48 95 54 9b 07 e4
+   record : en-tête 17 03 03 00 35 → type 23 (application_data), version 0x0303, longueur 53
+   numéro de séquence : 0
+   nonce (iv XOR seq) : 27 91 7e e3 06 54 b7 b2 0a 6a 76 61
+   chiffré (37 octets) :
+      73 db 2f 14 34 d0 3d 54 b7 be f2 f9 ca 75 d6 dd
+      8d 24 8a ad 8d 71 45 cf 78 8a d3 0a 85 58 f1 8a
+      e7 36 bc ba d7
+   tag GCM : 9b c6 3c 1c 1b 65 ca 96 f8 71 93 ed 48 b6 6e 88
+   clair déchiffré : type interne 22 (handshake), 36 octets + 1 octet de type
+
+━━ [client → proxy] ClientHello · 74 octets
+   champ                     pos  octets                                           valeur
+   msg_type                    0  01                                               1 (ClientHello)
+   length                      1  00 00 46                                         70 octets
+   random                      4  b0 dc ea af a7 47 c6 95 d6 14 79 d9 e7 84 23 f1  aléa de 32 octets
+                                  fb 3c fd ff fb 0a 32 ca 98 3a 66 ff 45 78 60 7a
+   cipher_suite               36  13 01                                            0x1301 TLS_AES_128_GCM_SHA256
+   group                      38  00 1d                                            0x001d x25519
+   key_len                    40  00 20                                            32 octets
+   public_key                 42  6c 85 b7 bf 16 2c 7c df 11 c3 b2 8d da f5 72 62  clé publique X25519 éphémère
+                                  f5 c8 8b 55 af d1 f8 5d ca 1b bb 42 02 79 0b 33
+   record : en-tête 16 03 03 00 4a → type 22 (handshake), version 0x0303, longueur 74
+   en clair : le payload est le message ci-dessus
+
+━━ [proxy → client] ServerHello · 74 octets
+   champ                     pos  octets                                           valeur
+   msg_type                    0  02                                               2 (ServerHello)
+   length                      1  00 00 46                                         70 octets
+   random                      4  e6 6d 5b 7a f5 e5 a6 a2 53 69 47 40 11 0a e7 24  aléa de 32 octets
+                                  11 32 8c 49 0a 68 bf 67 e7 9e be 3e 52 dd a0 ed
+   cipher_suite               36  13 01                                            0x1301 TLS_AES_128_GCM_SHA256
+   group                      38  00 1d                                            0x001d x25519
+   key_len                    40  00 20                                            32 octets
+   public_key                 42  0c da 4d 31 35 b5 e2 82 fe df 74 2f 1e 2e fa c1  clé publique X25519 éphémère
+                                  93 8f 67 87 2e ce cd 57 ff 72 e6 ba 09 3b 3a 66
+   record : en-tête 16 03 03 00 4a → type 22 (handshake), version 0x0303, longueur 74
+   en clair : le payload est le message ci-dessus
+
+   [keylog] CLIENT_HANDSHAKE_TRAFFIC_SECRET
+            fcd6d1c4114fcbd5089226437c0402d9609f16514d3bb8da520878e60fbff944
+
+   [keylog] SERVER_HANDSHAKE_TRAFFIC_SECRET
+            ea7cfa891022443db7d79229a311061badf82af35bc9aac980b1f9f0986c4aa0
+
+━━ [proxy → client] Certificate · 117 octets
+   champ                     pos  octets                                           valeur
+   msg_type                    0  0b                                               11 (Certificate)
+   length                      1  00 00 71                                         113 octets
+   cert_len                    4  00 00 6e                                         110 octets
+   tinycert.name_len           7  0d                                               13
+   tinycert.name               8  74 69 6e 79 74 6c 73 2e 6c 6f 63 61 6c           'tinytls.local'
+   tinycert.public_key        21  97 79 1f 0f 53 27 91 d0 48 5b 09 af 5c 09 e6 dc  clé publique Ed25519 du serveur
+                                  f8 d1 e1 52 b3 3c bb b9 c0 29 1d b4 04 c2 45 36
+   tinycert.ca_signature      53  5d 97 4b 9f 8a d6 c5 eb 5c e3 4d cf 7b 80 06 f3  signature Ed25519 de la CA
+                                  b0 e4 aa b8 d9 bf 0f 7c 80 ff 72 fd bc 70 e5 23
+                                  96 1b 55 a5 23 bd b0 2e ee ea ce ce ac 31 61 ed
+                                  70 5d ec 13 56 e2 3e 00 60 ac 3e b6 6c c5 5b 0a
+   record : en-tête 17 03 03 00 86 → type 23 (application_data), version 0x0303, longueur 134
+   numéro de séquence : 0
+   nonce (iv XOR seq) : cb a6 86 1d 1a bf ad 83 13 51 bd 54
+   chiffré (118 octets) :
+      3c 8b d4 86 5f da db 40 c3 05 c1 0f 0c e0 18 79
+      bc 02 ea be 5c 00 94 fd 91 9a 1a 16 86 49 ec 14
+      00 af 36 d1 ff be 11 d0 2f b3 f8 b7 c3 1d 29 f5
+      45 4f d1 17 66 01 be fd 18 95 66 8b 05 71 2c 48
+      59 04 90 25 41 20 f0 54 48 ad f2 f1 aa ef 29 73
+      76 e9 5c 68 35 e8 84 b4 d3 cb 36 2e 37 18 aa 15
+      1b fb ff 44 59 d3 3d 93 7b 2d 2f e7 0f 3c f6 b3
+      a9 95 f8 0f 69 91
+   tag GCM : ce 17 05 b9 f7 04 95 71 9e d9 6b 14 3a 52 64 8d
+   clair déchiffré : type interne 22 (handshake), 117 octets + 1 octet de type
+
+━━ [proxy → client] CertificateVerify · 72 octets
+   champ                     pos  octets                                           valeur
+   msg_type                    0  0f                                               15 (CertificateVerify)
+   length                      1  00 00 44                                         68 octets
+   sig_alg                     4  08 07                                            0x0807 ed25519
+   sig_len                     6  00 40                                            64 octets
+   signature                   8  7e b7 9c 03 61 0a 04 e3 59 d8 05 9f c0 10 6c 8e  Ed25519 sur 0x20*64 || contexte || 0x00 || H(CH..Certificate)
+                                  89 6e 2d ec 8e fc 9c c6 a7 09 7f b3 77 df b3 5b
+                                  7e d7 b2 90 2b 12 cc f7 38 fc bf 44 32 05 53 f6
+                                  83 f2 5e 52 30 b7 b8 f7 9d 11 b5 8e 45 fb ca 07
+   record : en-tête 17 03 03 00 59 → type 23 (application_data), version 0x0303, longueur 89
+   numéro de séquence : 1
+   nonce (iv XOR seq) : cb a6 86 1d 1a bf ad 83 13 51 bd 55
+   chiffré (73 octets) :
+      16 5e f6 76 32 8f 87 c6 6e b4 97 bd cf 83 22 ed
+      c4 cf 33 46 34 df ef 82 d5 52 77 0a 0e 54 ba 8c
+      d8 5e ec 6c 75 50 e7 7b 53 b3 7b 0f 2b 70 8a f6
+      fe 42 3c 6c 22 e3 e1 99 13 dd 23 5e 4b e1 7f 3c
+      6d 1f a6 74 8b b8 96 c0 79
+   tag GCM : e5 b3 56 e4 69 20 c6 e7 df 63 0e b9 63 17 eb 8c
+   clair déchiffré : type interne 22 (handshake), 72 octets + 1 octet de type
+
+━━ [proxy → client] Finished · 36 octets
+   champ                     pos  octets                                           valeur
+   msg_type                    0  14                                               20 (Finished)
+   length                      1  00 00 20                                         32 octets
+   verify_data                 4  31 64 4d 03 76 05 8e ee d1 ca ca 4d d4 6c 92 ab  HMAC-SHA256(finished_key, H(transcription))
+                                  b8 06 b7 aa 88 a4 64 09 e1 f1 82 f9 c8 90 e8 b3
+   record : en-tête 17 03 03 00 35 → type 23 (application_data), version 0x0303, longueur 53
+   numéro de séquence : 2
+   nonce (iv XOR seq) : cb a6 86 1d 1a bf ad 83 13 51 bd 56
+   chiffré (37 octets) :
+      85 e3 1c cf 83 44 b7 c6 db 28 bd 16 2b db 3e 17
+      db fe 76 64 0d 0d 26 06 2d 88 83 f7 25 0c f3 e5
+      67 c8 e9 e2 cf
+   tag GCM : 40 8f d5 db 65 0d 73 7b 91 61 77 57 69 e8 5c d9
+   clair déchiffré : type interne 22 (handshake), 36 octets + 1 octet de type
+
+   [keylog] CLIENT_TRAFFIC_SECRET_0
+            2a68803241ebe1e4342f037bd88052c1add36eaa9ed6ddd8d6c40051904c8a94
+
+   [keylog] SERVER_TRAFFIC_SECRET_0
+            0cf9d09720e668f869b8bc2bb5b3c5e1a9ff934d72004baef45b339407b4eb83
+
+━━ [client → proxy] Finished · 36 octets
+   champ                     pos  octets                                           valeur
+   msg_type                    0  14                                               20 (Finished)
+   length                      1  00 00 20                                         32 octets
+   verify_data                 4  35 50 7a 28 f4 cc c0 24 ea cd f7 73 2f c0 8e 14  HMAC-SHA256(finished_key, H(transcription))
+                                  7a 73 a0 aa 25 1c 38 89 3a c7 74 38 de 6f a1 be
+   record : en-tête 17 03 03 00 35 → type 23 (application_data), version 0x0303, longueur 53
+   numéro de séquence : 0
+   nonce (iv XOR seq) : 8b c5 a6 ce 3a 0c c3 eb e8 b0 22 9e
+   chiffré (37 octets) :
+      55 40 9a c0 af a0 d1 32 27 d7 f4 a5 de ae e7 7f
+      3e 8d 5b a2 0e de c4 cf 2f 00 64 63 75 d3 c4 ee
+      c9 53 70 d8 e7
+   tag GCM : 81 80 41 f8 13 1c 2e 80 82 0d 37 d2 d3 90 15 e1
+   clair déchiffré : type interne 22 (handshake), 36 octets + 1 octet de type
+
+━━ [client → proxy] ApplicationData · 24 octets
+   champ                     pos  octets                                           valeur
+   données                     0  76 69 72 65 6d 65 6e 74 20 31 30 20 e2 82 ac 20  'virement 10 € vers Bob'
+                                  76 65 72 73 20 42 6f 62
+   record : en-tête 17 03 03 00 29 → type 23 (application_data), version 0x0303, longueur 41
+   numéro de séquence : 0
+   nonce (iv XOR seq) : 9f 45 f9 47 6a b2 eb f8 fc 58 66 0d
+   chiffré (25 octets) :
+      88 ee 76 92 0f 37 9e bf 43 83 52 8b f3 0a ea ea
+      23 01 3c cf 6b c2 c6 5c 64
+   tag GCM : 3b 7a 54 c4 c7 bb 34 5d 31 29 9c ab 26 ea 06 25
+   clair déchiffré : type interne 23 (application_data), 24 octets + 1 octet de type
+
+>>> MODIFIÉ par le proxy : 'virement 10 € vers Bob' → 'virement 99 € vers Bob'
+
+━━ [proxy → serveur] ApplicationData · 24 octets
+   champ                     pos  octets                                           valeur
+   données                     0  76 69 72 65 6d 65 6e 74 20 39 39 20 e2 82 ac 20  'virement 99 € vers Bob'
+                                  76 65 72 73 20 42 6f 62
+   record : en-tête 17 03 03 00 29 → type 23 (application_data), version 0x0303, longueur 41
+   numéro de séquence : 0
+   nonce (iv XOR seq) : e6 61 21 2b 5c 9e cd d2 f5 ea 0c b2
+   chiffré (25 octets) :
+      47 b2 1e 3e f3 89 d7 f0 a1 3e 49 83 f3 d8 64 26
+      29 d3 7b 06 9b 8f e1 ad 98
+   tag GCM : 03 a9 fc b3 66 37 45 0d d8 ed b0 29 84 3d fe dc
+   clair déchiffré : type interne 23 (application_data), 24 octets + 1 octet de type
+
+━━ [serveur → proxy] ApplicationData · 32 octets
+   champ                     pos  octets                                           valeur
+   données                     0  72 65 c3 a7 75 20 3a 20 76 69 72 65 6d 65 6e 74  'reçu : virement 99 € vers Bob'
+                                  20 39 39 20 e2 82 ac 20 76 65 72 73 20 42 6f 62
+   record : en-tête 17 03 03 00 31 → type 23 (application_data), version 0x0303, longueur 49
+   numéro de séquence : 0
+   nonce (iv XOR seq) : 5d ad c2 0e 1f 97 f7 55 65 02 74 48
+   chiffré (33 octets) :
+      43 27 46 9e 84 9e 63 3d 20 0e 2d 64 c7 ae 3f 9f
+      08 44 1d 6e 18 b0 a5 07 e4 7f 73 29 52 94 4e c6
+      b2
+   tag GCM : 78 0a 37 5c 5c 93 bb e6 2a f6 7b 79 15 c1 2e ff
+   clair déchiffré : type interne 23 (application_data), 32 octets + 1 octet de type
+
+━━ [proxy → client] ApplicationData · 32 octets
+   champ                     pos  octets                                           valeur
+   données                     0  72 65 c3 a7 75 20 3a 20 76 69 72 65 6d 65 6e 74  'reçu : virement 99 € vers Bob'
+                                  20 39 39 20 e2 82 ac 20 76 65 72 73 20 42 6f 62
+   record : en-tête 17 03 03 00 31 → type 23 (application_data), version 0x0303, longueur 49
+   numéro de séquence : 0
+   nonce (iv XOR seq) : 8c 7c 67 d8 7a 3c 8e fc 6c a2 34 ce
+   chiffré (33 octets) :
+      aa 30 3f 91 81 65 69 57 d7 89 c8 ca 59 31 3e 28
+      21 3a 54 c0 ba 5c e4 37 d3 d7 19 e4 bb 59 84 b5
+      a9
+   tag GCM : 48 10 92 e4 8a 98 77 ea 40 62 c6 62 f9 64 c0 4d
+   clair déchiffré : type interne 23 (application_data), 32 octets + 1 octet de type
+
+━━ [client → proxy] ApplicationData · 17 octets
+   champ                     pos  octets                                           valeur
+   données                     0  73 6f 6c 64 65 20 64 75 20 63 6f 6d 70 74 65 20  'solde du compte ?'
+                                  3f
+   record : en-tête 17 03 03 00 22 → type 23 (application_data), version 0x0303, longueur 34
+   numéro de séquence : 1
+   nonce (iv XOR seq) : 9f 45 f9 47 6a b2 eb f8 fc 58 66 0c
+   chiffré (18 octets) :
+      3a 4f 30 76 c0 96 c2 85 c5 76 c6 33 0a d4 65 6e
+      f1 6a
+   tag GCM : 6d c4 05 f3 2c 80 aa 73 b1 7d 93 62 4c 64 fe d6
+   clair déchiffré : type interne 23 (application_data), 17 octets + 1 octet de type
+
+━━ [proxy → serveur] ApplicationData · 17 octets
+   champ                     pos  octets                                           valeur
+   données                     0  73 6f 6c 64 65 20 64 75 20 63 6f 6d 70 74 65 20  'solde du compte ?'
+                                  3f
+   record : en-tête 17 03 03 00 22 → type 23 (application_data), version 0x0303, longueur 34
+   numéro de séquence : 1
+   nonce (iv XOR seq) : e6 61 21 2b 5c 9e cd d2 f5 ea 0c b3
+   chiffré (18 octets) :
+      20 e6 c9 c3 1c 6c 69 80 ad 01 85 b4 f9 2b 96 31
+      22 a3
+   tag GCM : 08 7d 43 4b 29 14 93 eb 64 02 af c2 e3 f8 ae 50
+   clair déchiffré : type interne 23 (application_data), 17 octets + 1 octet de type
+
+━━ [serveur → proxy] ApplicationData · 25 octets
+   champ                     pos  octets                                           valeur
+   données                     0  72 65 c3 a7 75 20 3a 20 73 6f 6c 64 65 20 64 75  'reçu : solde du compte ?'
+                                  20 63 6f 6d 70 74 65 20 3f
+   record : en-tête 17 03 03 00 2a → type 23 (application_data), version 0x0303, longueur 42
+   numéro de séquence : 1
+   nonce (iv XOR seq) : 5d ad c2 0e 1f 97 f7 55 65 02 74 49
+   chiffré (26 octets) :
+      8e 26 1e a8 68 80 b2 c7 4d aa 40 87 12 71 d5 4f
+      51 92 86 d4 5b ad 09 31 e0 fc
+   tag GCM : d5 9e 7a 4d 34 ec e9 2b 90 df 3e 8c 28 d3 8f 67
+   clair déchiffré : type interne 23 (application_data), 25 octets + 1 octet de type
+
+━━ [proxy → client] ApplicationData · 25 octets
+   champ                     pos  octets                                           valeur
+   données                     0  72 65 c3 a7 75 20 3a 20 73 6f 6c 64 65 20 64 75  'reçu : solde du compte ?'
+                                  20 63 6f 6d 70 74 65 20 3f
+   record : en-tête 17 03 03 00 2a → type 23 (application_data), version 0x0303, longueur 42
+   numéro de séquence : 1
+   nonce (iv XOR seq) : 8c 7c 67 d8 7a 3c 8e fc 6c a2 34 cf
+   chiffré (26 octets) :
+      ac f2 eb cc 9c b4 2d fb 52 2d 83 5c c9 ee 7d 23
+      22 cd 69 46 05 5f 01 99 65 03
+   tag GCM : dc e4 d0 dd 70 ca be ab 1d be aa 86 0d 96 43 9a
+   clair déchiffré : type interne 23 (application_data), 25 octets + 1 octet de type
+
+━━ [client → proxy] ApplicationData · 9 octets
+   champ                     pos  octets                                           valeur
+   données                     0  61 75 20 72 65 76 6f 69 72                       'au revoir'
+   record : en-tête 17 03 03 00 1a → type 23 (application_data), version 0x0303, longueur 26
+   numéro de séquence : 2
+   nonce (iv XOR seq) : 9f 45 f9 47 6a b2 eb f8 fc 58 66 0f
+   chiffré (10 octets) :
+      67 57 30 99 8a a9 61 da 8f 82
+   tag GCM : 6c 59 ab b6 3d 08 44 69 cb d3 84 2e 76 60 c9 18
+   clair déchiffré : type interne 23 (application_data), 9 octets + 1 octet de type
+
+━━ [proxy → serveur] ApplicationData · 9 octets
+   champ                     pos  octets                                           valeur
+   données                     0  61 75 20 72 65 76 6f 69 72                       'au revoir'
+   record : en-tête 17 03 03 00 1a → type 23 (application_data), version 0x0303, longueur 26
+   numéro de séquence : 2
+   nonce (iv XOR seq) : e6 61 21 2b 5c 9e cd d2 f5 ea 0c b0
+   chiffré (10 octets) :
+      66 91 9b ff da bc 8d ba 9b 87
+   tag GCM : 91 bd fd 74 45 12 c8 4d 6a fa 66 9e e2 ba 46 df
+   clair déchiffré : type interne 23 (application_data), 9 octets + 1 octet de type
+
+━━ [serveur → proxy] ApplicationData · 17 octets
+   champ                     pos  octets                                           valeur
+   données                     0  72 65 c3 a7 75 20 3a 20 61 75 20 72 65 76 6f 69  'reçu : au revoir'
+                                  72
+   record : en-tête 17 03 03 00 22 → type 23 (application_data), version 0x0303, longueur 34
+   numéro de séquence : 2
+   nonce (iv XOR seq) : 5d ad c2 0e 1f 97 f7 55 65 02 74 4a
+   chiffré (18 octets) :
+      89 a8 04 a5 09 87 58 f5 8d 94 30 85 10 e5 ad 65
+      c1 ea
+   tag GCM : 36 76 7c e6 77 f2 fb 18 88 fd ad ca 0c f5 db 93
+   clair déchiffré : type interne 23 (application_data), 17 octets + 1 octet de type
+
+━━ [proxy → client] ApplicationData · 17 octets
+   champ                     pos  octets                                           valeur
+   données                     0  72 65 c3 a7 75 20 3a 20 61 75 20 72 65 76 6f 69  'reçu : au revoir'
+                                  72
+   record : en-tête 17 03 03 00 22 → type 23 (application_data), version 0x0303, longueur 34
+   numéro de séquence : 2
+   nonce (iv XOR seq) : 8c 7c 67 d8 7a 3c 8e fc 6c a2 34 cc
+   chiffré (18 octets) :
+      c9 d5 ec af 9b b3 fd 90 43 34 7c ca fb 8a 83 39
+      3e 3a
+   tag GCM : 9a 09 20 08 c0 a5 eb 97 14 0e 32 6e 6a 00 30 2b
+   clair déchiffré : type interne 23 (application_data), 17 octets + 1 octet de type
+
