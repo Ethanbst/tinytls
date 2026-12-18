@@ -152,7 +152,7 @@ Deux programmes qui partagent la même erreur se comprennent quand même. Nous a
 | `finished_key` et `verify_data` du serveur | RFC 8448 §3 | Contrôle manuel |
 | Secret partagé X25519 | RFC 7748 §6.1 | Contrôle manuel |
 
-Les tests couvrent aussi les refus : chiffré modifié, en-tête modifié, mauvaise clé ou mauvaise transcription pour le Finished, et Hello de mauvaise taille. Les 51 tests du dépôt passent, dont un handshake complet suivi d’un échange chiffré.
+Les tests couvrent aussi les refus : chiffré modifié, en-tête modifié, mauvaise clé ou mauvaise transcription pour le Finished, et Hello de mauvaise taille. Les 53 tests du dépôt passent, dont un handshake complet suivi d’un échange chiffré.
 
 ## 7. Écarts avec TLS 1.3
 
