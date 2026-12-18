@@ -14,6 +14,12 @@ import sys
 from dataclasses import dataclass, field
 from typing import TextIO
 
+from .constants import (GCM_TAG_LEN, HANDSHAKE_HEADER_LEN, HS_CERTIFICATE,
+                        HS_CERTIFICATE_VERIFY, HS_CLIENT_HELLO, HS_FINISHED,
+                        HS_SERVER_HELLO, RANDOM_LEN, RECORD_HEADER_LEN)
+
+Fields = list[tuple[str, bytes]]
+
 
 @dataclass
 class Entry:
@@ -22,7 +28,7 @@ class Entry:
     direction: str               # "C->S" ou "S->C"
     label: str                   # ex. "ClientHello", "record chiffré n°3"
     raw: bytes                   # octets exacts tels que vus sur le fil
-    fields: list[tuple[str, bytes]] = field(default_factory=list)
+    fields: Fields = field(default_factory=list)
     note: str = ""               # commentaire libre (« clé dérivée de ... »)
 
 
@@ -35,6 +41,53 @@ def hexdump(data: bytes, width: int = 16, indent: str = "    ") -> str:
         asc = "".join(chr(b) if 32 <= b < 127 else "." for b in chunk)
         lines.append(f"{indent}{off:04x}  {hexpart:<{width * 3}} {asc}")
     return "\n".join(lines)
+
+
+def _split(data: bytes, parts: list[tuple[str, int]], last: str) -> Fields:
+    """Découpe data en champs de taille fixe ; last nomme tout ce qui reste.
+
+    Un champ tronqué garde les octets présents et un champ vide est omis : la
+    concaténation des champs redonne toujours data, même sur un message malformé.
+    """
+    fields, pos = [], 0
+    for name, size in parts:
+        fields.append((name, data[pos:pos + size]))
+        pos += size
+    fields.append((last, data[pos:]))
+    return [(name, value) for name, value in fields if value]
+
+
+def handshake_fields(message: bytes) -> Fields:
+    """Champs d'un message de handshake en clair (formats : docs/protocole.md)."""
+    body_formats = {
+        HS_CLIENT_HELLO: ([("random", RANDOM_LEN)], "key_share X25519"),
+        HS_SERVER_HELLO: ([("random", RANDOM_LEN)], "key_share X25519"),
+        HS_CERTIFICATE: ([("longueur du DER", 3)], "certificat X.509"),
+        HS_CERTIFICATE_VERIFY: ([("longueur signature", 2)], "signature Ed25519"),
+        HS_FINISHED: ([], "verify_data"),
+    }
+    header = _split(message[:HANDSHAKE_HEADER_LEN], [("msg_type", 1)], "longueur")
+    parts, last = body_formats.get(message[0] if message else None, ([], "corps"))
+    return header + _split(message[HANDSHAKE_HEADER_LEN:], parts, last)
+
+
+def record_fields(raw: bytes, encrypted: bool) -> Fields:
+    """Champs d'un record complet : en-tête, puis message en clair ou chiffré | tag."""
+    header = _split(raw[:RECORD_HEADER_LEN], [("type de record", 1), ("version", 2)],
+                    "longueur du record")
+    payload = raw[RECORD_HEADER_LEN:]
+    if not encrypted:
+        return header + handshake_fields(payload)
+    return header + _split(payload, [("chiffré", max(0, len(payload) - GCM_TAG_LEN))], "tag GCM")
+
+
+def format_fields(fields: Fields, max_bytes: int = 32, indent: str = "    ") -> str:
+    """Une ligne par champ : nom, (taille), hexadécimal abrégé au-delà de max_bytes."""
+    width = max(len(name) for name, _ in fields)
+    return "\n".join(
+        f"{indent}{name:<{width}}  ({len(value)}) {value[:max_bytes].hex()}"
+        + ("..." if len(value) > max_bytes else "")
+        for name, value in fields)
 
 
 class Journal:
@@ -52,7 +105,7 @@ class Journal:
         self.entries: list[Entry] = []
 
     def log(self, direction: str, label: str, raw: bytes,
-            fields: list[tuple[str, bytes]] | None = None, note: str = "") -> Entry:
+            fields: Fields | None = None, note: str = "") -> Entry:
         entry = Entry(direction, label, raw, fields or [], note)
         self.entries.append(entry)
         if self.verbose and self.out is not None:
@@ -65,17 +118,14 @@ class Journal:
         self.log("--", "note", b"", note=text)
 
     def render(self, entry: Entry) -> str:
-        """Met en forme une entrée.
+        """Met en forme une entrée : titre, champs annotés, puis hexdump complet.
 
-        TODO (rôle A) : afficher les champs annotés (entry.fields) en plus du
-        hexdump brut, par exemple :
+            [client] C->S ClientHello (73 octets)
+                random            (32) 5f3a...
+                key_share X25519  (32) 9c1e...
 
-            [client] C->S ClientHello (69 octets)
-                random     (32) 5f3a...
-                key_share  (32) 9c1e...
-
-        Idée : vérifier que la concaténation des champs retombe sur raw, ce qui
-        prouve que l'annotation couvre bien tous les octets.
+        Les champs doivent redonner exactement les octets du message. Sinon une
+        ligne le signale : l'annotation serait trompeuse.
         """
         prefix = f"[{self.name}] " if self.name else ""
         if entry.label == "note":
@@ -83,7 +133,14 @@ class Journal:
         head = f"{prefix}{entry.direction} {entry.label} ({len(entry.raw)} octets)"
         if entry.note:
             head += f"  # {entry.note}"
-        return head + ("\n" + hexdump(entry.raw) if entry.raw else "")
+        lines = [head]
+        if entry.fields:
+            lines.append(format_fields(entry.fields))
+            if b"".join(value for _, value in entry.fields) != entry.raw:
+                lines.append("    (!) les champs ne couvrent pas exactement le message")
+        if entry.raw:
+            lines.append(hexdump(entry.raw))
+        return "\n".join(lines)
 
     def dump(self, path: str) -> None:
         """Écrit tout le journal dans un fichier texte (pour les diapos)."""

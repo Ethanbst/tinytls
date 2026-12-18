@@ -29,10 +29,7 @@ class RecordError(Exception):
 
 
 def compute_nonce(iv: bytes, seq: int) -> bytes:
-    """nonce = iv XOR seq (seq encodé en big-endian sur 12 octets).
-
-    TODO (rôle A).
-    """
+    """nonce = iv XOR seq (seq encodé en big-endian sur 12 octets)."""
     # seq sur 12 octets, aligné à droite (les octets de poids fort valent 0)
     seq_bytes = seq.to_bytes(GCM_IV_LEN, "big")
     # XOR octet par octet : zip donne des paires d'entiers, ^ fait le XOR
@@ -66,8 +63,6 @@ class RecordProtection:
 
         L'AAD est l'en-tête du record qui portera ce payload :
             encode_record_header(content_type, len(plaintext) + GCM_TAG_LEN)
-
-        TODO (rôle A) : AESGCM(self.key).encrypt(self._next_nonce(), plaintext, aad).
         """
         aad = encode_record_header(content_type, len(plaintext) + GCM_TAG_LEN)
         nonce = self._next_nonce()  # renvoie le nonce ET incrémente seq (sauf si freeze_seq)
@@ -76,7 +71,7 @@ class RecordProtection:
     def open(self, header: bytes, payload: bytes) -> bytes:
         """Déchiffre un payload reçu, header servant d'AAD.
 
-        TODO (rôle A) : lever RecordError si le tag est invalide (InvalidTag).
+        Lève RecordError si le tag est invalide.
         """
         nonce = self._next_nonce()  # même compteur que l'émetteur : 0, 1, 2...
         try:

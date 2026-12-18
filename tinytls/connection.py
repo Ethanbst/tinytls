@@ -14,13 +14,18 @@ import socket
 
 from .constants import (CONTENT_ALERT, CONTENT_APPLICATION_DATA, CONTENT_HANDSHAKE,
                         HS_NAMES)
-from .journal import Journal
-from .record import RecordProtection
+from .journal import Journal, handshake_fields, record_fields
+from .record import RecordProtection, compute_nonce
 from .transport import TransportError, recv_record, send_record
 
 
 class ProtocolError(Exception):
     """Message inattendu dans le déroulé du handshake."""
+
+
+def _nonce_note(protection: RecordProtection) -> str:
+    """Numéro de séquence et nonce du PROCHAIN record (à appeler avant seal/open)."""
+    return f"seq={protection.seq} nonce={compute_nonce(protection.iv, protection.seq).hex()}"
 
 
 class TlsConnection:
@@ -43,12 +48,14 @@ class TlsConnection:
         name = HS_NAMES.get(message[0], f"handshake type {message[0]}")
         if self.write is None:
             raw = send_record(self.sock, CONTENT_HANDSHAKE, message)
-            self.journal.log(self.out_dir, name, raw)
+            self.journal.log(self.out_dir, name, raw, record_fields(raw, encrypted=False))
         else:
+            note = _nonce_note(self.write)
             payload = self.write.seal(CONTENT_HANDSHAKE, message)
             raw = send_record(self.sock, CONTENT_HANDSHAKE, payload)
-            self.journal.log(self.out_dir, f"{name} (chiffré)", raw)
-            self.journal.log(self.out_dir, f"{name} (clair)", message)
+            self.journal.log(self.out_dir, f"{name} (chiffré)", raw,
+                             record_fields(raw, encrypted=True), note)
+            self.journal.log(self.out_dir, f"{name} (clair)", message, handshake_fields(message))
 
     def recv_handshake(self) -> bytes:
         ctype, header, payload = recv_record(self.sock)
@@ -58,21 +65,26 @@ class TlsConnection:
             raise ProtocolError(f"record de type {ctype} pendant le handshake")
         if self.read is None:
             message = payload
-            self.journal.log(self.in_dir, HS_NAMES.get(message[0], "?"), header + payload)
+            self.journal.log(self.in_dir, HS_NAMES.get(message[0], "?"), header + payload,
+                             record_fields(header + payload, encrypted=False))
         else:
+            note = _nonce_note(self.read)
             message = self.read.open(header, payload)
             name = HS_NAMES.get(message[0], "?")
-            self.journal.log(self.in_dir, f"{name} (chiffré)", header + payload)
-            self.journal.log(self.in_dir, f"{name} (clair)", message)
+            self.journal.log(self.in_dir, f"{name} (chiffré)", header + payload,
+                             record_fields(header + payload, encrypted=True), note)
+            self.journal.log(self.in_dir, f"{name} (clair)", message, handshake_fields(message))
         return message
 
     # -- données applicatives ---------------------------------------------
     def send(self, data: bytes) -> None:
         if self.write is None:
             raise ProtocolError("handshake non terminé")
+        note = _nonce_note(self.write)
         payload = self.write.seal(CONTENT_APPLICATION_DATA, data)
         raw = send_record(self.sock, CONTENT_APPLICATION_DATA, payload)
-        self.journal.log(self.out_dir, "application_data", raw, note=repr(data[:40]))
+        self.journal.log(self.out_dir, "application_data", raw,
+                         record_fields(raw, encrypted=True), f"{data[:40]!r} {note}")
 
     def recv(self) -> bytes:
         if self.read is None:
@@ -80,14 +92,25 @@ class TlsConnection:
         ctype, header, payload = recv_record(self.sock)
         if ctype != CONTENT_APPLICATION_DATA:
             raise ProtocolError(f"record de type {ctype} inattendu")
+        note = _nonce_note(self.read)
         data = self.read.open(header, payload)
-        self.journal.log(self.in_dir, "application_data", header + payload, note=repr(data[:40]))
+        self.journal.log(self.in_dir, "application_data", header + payload,
+                         record_fields(header + payload, encrypted=True), f"{data[:40]!r} {note}")
         return data
 
     def send_alert(self) -> None:
-        """Alerte minimale en clair avant fermeture (best effort)."""
+        """Alerte minimale en clair avant fermeture (best effort).
+
+        On lit ensuite ce que le pair avait déjà envoyé : fermer une socket avec
+        des octets non lus provoque un RST, qui peut effacer l'alerte chez le pair.
+        """
         try:
             send_record(self.sock, CONTENT_ALERT, b"\x02\x28")  # fatal, handshake_failure
+            self.sock.shutdown(socket.SHUT_WR)
+            self.sock.settimeout(0.5)
+            for _ in range(16):  # borné : un pair bavard ne doit pas nous retenir
+                if not self.sock.recv(4096):
+                    break
         except OSError:
             pass
 

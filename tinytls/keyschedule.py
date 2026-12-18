@@ -62,10 +62,7 @@ class Transcript:
         self.messages.append(message)
 
     def digest(self) -> bytes:
-        """TODO (rôle B) : SHA-256 de la concaténation des messages ajoutés.
-
-        hashlib.sha256 ou cryptography.hazmat.primitives.hashes conviennent.
-        """
+        """SHA-256 de la concaténation des messages ajoutés."""
         message = b"".join(self.messages)
         return hashlib.sha256(message).digest()
 
@@ -77,9 +74,8 @@ class Transcript:
 def hkdf_extract(salt: bytes, ikm: bytes) -> bytes:
     """HKDF-Extract(salt, IKM) = HMAC-SHA256(salt, IKM).
 
-    TODO (rôle B) : l'écrire avec hmac (module standard) ou
-    cryptography.hazmat.primitives.hmac. Ne pas utiliser la classe HKDF toute
-    faite de cryptography : le but est de comprendre les deux étapes.
+    Écrit avec hmac (module standard) et non avec la classe HKDF toute faite de
+    cryptography : le but est de comprendre les deux étapes.
     """
     return hmac.new(salt, ikm, hashlib.sha256).digest()
 
@@ -88,8 +84,6 @@ def hkdf_expand(prk: bytes, info: bytes, length: int) -> bytes:
     """HKDF-Expand(PRK, info, L) (RFC 5869 §2.3).
 
     T(0) = vide ; T(i) = HMAC(PRK, T(i-1) | info | i) ; on concatène et on tronque à L.
-
-    TODO (rôle B).
     """
     precedant = b""
     okm = b""
@@ -108,8 +102,6 @@ def hkdf_label(label: str, context: bytes, length: int) -> bytes:
         uint16 length | opaque label<7..255> = "tls13 " + label | opaque context<0..255>
 
     Les champs opaques sont préfixés par leur longueur sur 1 octet.
-
-    TODO (rôle B).
     """
     label_bytes = b"tls13 " + label.encode()
     length_field = length.to_bytes(2, "big")
@@ -135,8 +127,6 @@ def derive_secret(secret: bytes, label: str, transcript_hash: bytes) -> bytes:
 
     Attention : pour « derived » le contexte est le haché du message vide,
     c'est-à-dire SHA-256(b""), pas b"".
-
-    TODO (rôle B) : hkdf_expand_label(secret, label, transcript_hash, 32).
     """
     return hkdf_expand_label(secret, label, transcript_hash, HASH_LEN)
 
@@ -154,7 +144,7 @@ class TrafficKeys:
 
     @classmethod
     def from_secret(cls, secret: bytes) -> "TrafficKeys":
-        """TODO (rôle B) : key = Expand-Label(secret, "key", "", 16), iv = Expand-Label(secret, "iv", "", 12)."""
+        """key = Expand-Label(secret, "key", "", 16), iv = Expand-Label(secret, "iv", "", 12)."""
         key = hkdf_expand_label(secret, "key", b"", AES_KEY_LEN)
         iv = hkdf_expand_label(secret, "iv", b"", GCM_IV_LEN)
         return cls(key=key, iv=iv)
@@ -182,7 +172,7 @@ class KeySchedule:
     def derive_handshake_secrets(self, ecdhe: bytes, hash_ch_sh: bytes) -> None:
         """Calcule early_secret, handshake_secret et les deux secrets « hs traffic ».
 
-        TODO (rôle B) : suivre le schéma en tête de fichier.
+        Suit le schéma en tête de fichier.
         """
         # Étage 1 : salt = 0 (en haut), IKM = 0 (à gauche, pas de PSK)
         self.early_secret = hkdf_extract(ZEROS, ZEROS)
@@ -201,8 +191,6 @@ class KeySchedule:
         """Calcule master_secret et les deux secrets « ap traffic ».
 
         hash_ch_sf est le haché de la transcription jusqu'au Finished du SERVEUR.
-
-        TODO (rôle B).
         """
         # Passage à l'étage suivant : même piège, contexte = SHA-256(b"")
         derived = derive_secret(self.handshake_secret, "derived", hashlib.sha256(b"").digest())

@@ -3,9 +3,6 @@
 Durée visée : environ 6 minutes. Tout se lance depuis `~/m2/tinytls`, venv activé
 (`source .venv/bin/activate`), certificats générés (`python scripts/gen_certs.py`).
 
-Prérequis : le rôle A doit être terminé (X25519 et Hello dans `messages.py`).
-Sans lui, aucune commande ci-dessous ne fonctionne.
-
 Disposition : 3 terminaux côte à côte, police assez grande pour être lue au fond de la salle.
 
 | Terminal | Rôle |
@@ -75,8 +72,9 @@ T3 :
 ```bash
 python -m tinytls.client --port 4444 --quiet "virement de 10 euros"
 ```
-Résultat attendu dans T3 : `AuthError: CertificateVerify invalide`. Le handshake
-échoue et aucune donnée ne part.
+Résultat attendu dans T3 : `ÉCHEC DU HANDSHAKE : CertificateVerify invalide`. Le client
+envoie une alerte, ferme la connexion et aucune donnée ne part. Dans T2 :
+`handshake refusé par la victime (ProtocolError: alerte reçue du pair)`.
 
 **À dire** : la signature est vérifiée avec la clé publique du certificat, c'est-à-dire celle
 du vrai serveur. Or le MITM n'a pas la clé privée correspondante.
@@ -123,10 +121,3 @@ python -m tinytls.client --port 4435 --freeze-seq "aaaa" "bbbb"   # T3
 
 - [ ] `pytest` : 0 test sauté.
 - [ ] Répétition complète des trois parties, chronométrée.
-- [ ] Le client correct (1b) affiche une trace Python complète avant l'`AuthError`.
-      Soit on la laisse (elle montre la ligne exacte qui refuse), soit on attrape
-      l'exception dans `client.main()` pour n'afficher qu'une ligne propre.
-- [ ] Dans T2, le refus du client correct apparaît comme
-      `ConnectionResetError`, parce que le client ferme sans envoyer d'alerte. Le
-      préciser à l'oral, ou faire envoyer une alerte par le client
-      (`conn.send_alert()`) avant de fermer.

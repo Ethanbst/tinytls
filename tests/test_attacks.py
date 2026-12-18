@@ -101,3 +101,20 @@ def test_mitm_contre_client_correct(pki, echo_server):
         client_handshake(sock, pki["ca_cert"], naive=False)
     sock.close()
     t.join(5)
+
+
+def test_client_correct_affiche_un_refus_propre(pki, echo_server, tmp_path, monkeypatch, capsys):
+    from cryptography.hazmat.primitives.serialization import Encoding
+
+    from tinytls import client
+
+    ca = tmp_path / "ca.pem"
+    ca.write_bytes(pki["ca_cert"].public_bytes(Encoding.PEM))
+    srv = echo_server()
+    port, t = _start_mitm(pki, srv.port, [])
+    monkeypatch.setattr("sys.argv", ["client", "--port", str(port), "--ca", str(ca), "--quiet"])
+    with pytest.raises(SystemExit) as exc:
+        client.main()
+    t.join(5)
+    assert exc.value.code == 1
+    assert "ÉCHEC DU HANDSHAKE : CertificateVerify invalide" in capsys.readouterr().out

@@ -16,15 +16,19 @@ from __future__ import annotations
 import argparse
 import os
 import socket
+import sys
 
 from cryptography import x509
 
 from . import auth, finished, messages
-from .connection import TlsConnection
+from .connection import ProtocolError, TlsConnection, TransportError
 from .constants import DEFAULT_HOST, DEFAULT_PORT, RANDOM_LEN
 from .journal import Journal
 from .keyschedule import KeySchedule, TrafficKeys, Transcript
-from .record import RecordProtection
+from .record import RecordError, RecordProtection
+
+# Le client refuse ce que le serveur a envoyé : il le prévient par une alerte.
+REFUSALS = (auth.AuthError, finished.FinishedError, messages.DecodeError, RecordError)
 
 
 def client_handshake(sock: socket.socket, ca_cert: x509.Certificate,
@@ -33,8 +37,20 @@ def client_handshake(sock: socket.socket, ca_cert: x509.Certificate,
     """Mène le handshake côté client sur une socket connectée.
 
     freeze_seq : voir server.server_handshake (démo de l'attaque sur le nonce).
+    En cas de refus, envoie une alerte au serveur puis relève l'exception.
     """
     conn = TlsConnection(sock, "client", journal)
+    try:
+        _run_handshake(conn, ca_cert, server_name, naive, freeze_seq)
+    except REFUSALS:
+        conn.send_alert()
+        raise
+    return conn
+
+
+def _run_handshake(conn: TlsConnection, ca_cert: x509.Certificate, server_name: str,
+                   naive: bool, freeze_seq: bool) -> None:
+    """Déroulé du handshake ; installe les clés applicatives dans conn."""
     transcript = Transcript()
     ks = KeySchedule()
 
@@ -98,7 +114,6 @@ def client_handshake(sock: socket.socket, ca_cert: x509.Certificate,
     conn.key_schedule = ks  # type: ignore[attr-defined]
     conn.server_cert = cert  # type: ignore[attr-defined]  # réutilisé par le MITM
     conn.client_random = client_random  # type: ignore[attr-defined]
-    return conn
 
 
 def connect(host: str, port: int, ca_cert: x509.Certificate, server_name: str = "localhost",
@@ -125,8 +140,14 @@ def main() -> None:
     p.add_argument("messages", nargs="*", default=["bonjour TinyTLS"])
     args = p.parse_args()
 
-    conn = connect(args.host, args.port, auth.load_cert(args.ca), args.name, args.naif,
-                   Journal("client", verbose=not args.quiet), args.freeze_seq)
+    if args.naif:
+        print("[client] ATTENTION : client naïf, CertificateVerify non vérifié")
+    try:
+        conn = connect(args.host, args.port, auth.load_cert(args.ca), args.name, args.naif,
+                       Journal("client", verbose=not args.quiet), args.freeze_seq)
+    except (*REFUSALS, ProtocolError, TransportError) as exc:
+        print(f"[client] ÉCHEC DU HANDSHAKE : {exc}. Connexion fermée, rien n'a été envoyé.")
+        sys.exit(1)
     try:
         for m in args.messages:
             conn.send(m.encode())

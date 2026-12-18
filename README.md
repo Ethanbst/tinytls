@@ -26,12 +26,10 @@ python scripts/gen_certs.py        # CA, certificat serveur et clé de l'attaqua
 pytest
 ```
 
-Les fonctions marquées `TODO` lèvent `NotImplementedError` ; les tests qui en
-dépendent sont **sautés** (et non échoués), avec la liste de ce qui manque en
-fin de sortie. Le but est d'arriver à 0 test sauté. Les vecteurs de test
+Tous les tests doivent passer, sans aucun test sauté. Les vecteurs de test
 viennent des RFC 5869 (HKDF) et 8448 (traces TLS 1.3).
 
-## Démo (une fois le socle écrit)
+## Démo
 
 ```bash
 # Terminal 1 : serveur d'écho
@@ -43,7 +41,7 @@ python -m tinytls.client "bonjour"
 # Attaque 1 : homme du milieu
 python -m attacks.mitm_proxy --listen 4444 --target 4433
 python -m tinytls.client --port 4444 --naif "virement de 10 euros"   # lu et modifié
-python -m tinytls.client --port 4444                                 # AuthError
+python -m tinytls.client --port 4444               # refusé : CertificateVerify invalide
 
 # Attaque 2 : nonce GCM répété
 python -m attacks.nonce_reuse
@@ -72,9 +70,8 @@ tests/             un fichier par brique + bout en bout + attaques
 docs/protocole.md
 ```
 
-Le déroulé du handshake dans `client.py` et `server.py` est écrit : il appelle
-les briques dans le bon ordre. Toute la cryptographie se trouve dans les
-fonctions `TODO`, à écrire par l'équipe.
+`client.py` et `server.py` déroulent le handshake en appelant les briques dans
+l'ordre. Toute la cryptographie se trouve dans les briques.
 
 ## Répartition proposée (3 personnes)
 
@@ -102,5 +99,5 @@ par `auth.py` puis attaque une fois le handshake complet.
 ## Conventions
 
 - Une branche par fonctionnalité, PR relue par un autre membre avant fusion.
-- `pytest` doit passer (sauts autorisés tant que les TODO existent).
+- `pytest` doit passer, sans test sauté.
 - Ne jamais committer `certs/` ni de clés : c'est dans `.gitignore`.
